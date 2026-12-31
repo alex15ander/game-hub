@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>松間五子棋</title>
+<title>松間五子棋 V3</title>
 <style>
 *{box-sizing:border-box}
 body{min-height:100svh;margin:0;background:radial-gradient(ellipse at 20% 20%,#fffcf2,transparent 70%),#f3f1e8;color:#203d35;font:16px system-ui,"PingFang TC",sans-serif}
@@ -21,15 +21,12 @@ button:active:enabled{transform:scale(.97)}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 main{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:38px;align-items:center;margin:clamp(20px,5vh,64px) auto;max-width:min(1020px,calc(78vh + 354px))}
 #wood{padding:5%;position:relative;background:repeating-linear-gradient(3deg,#84460206 0 1px,transparent 2px 5px),linear-gradient(118deg,#edbf80,#f6d49b 40%,#e8b572);border-radius:19px;box-shadow:inset 0 0 0 2px #ffffff50,inset 0 0 25px #994d192b,0 5px #b87b43,0 18px 34px #56331026}
-#grid{display:grid;grid-template:repeat(15,minmax(0,1fr))/repeat(15,minmax(0,1fr));width:100%;aspect-ratio:1;position:relative;touch-action:manipulation}
-#grid:before{content:"";position:absolute;inset:3.33333%;background:linear-gradient(#79522e 1px,transparent 1px),linear-gradient(90deg,#79522e 1px,transparent 1px);background-size:calc(100% / 14) calc(100% / 14);box-shadow:0 0 0 1px #79522e;pointer-events:none}
-#grid button{-webkit-appearance:none;appearance:none;width:100%;height:100%;min-height:0;position:relative;padding:0;min-width:0;background:none;transition:none;-webkit-tap-highlight-color:transparent}
-.star:before{content:"";position:absolute;width:19%;aspect-ratio:1;background:#644120;border-radius:50%}
-.stone,#grid .piece:after{background:radial-gradient(circle at 32% 23%,#626666,#232626 42%,#090b0b 80%);box-shadow:1px 3px 4px #44260e65;border-radius:50%;width:30px;height:30px}
-.stone.white,#grid .white:after{background:radial-gradient(circle at 33% 25%,white,#fcfcf6 42%,#cecfc6 85%)}
-#grid .piece:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:90%;height:auto;aspect-ratio:1}
-#grid .last:before{content:"";position:absolute;width:18%;aspect-ratio:1;background:#e97046;border-radius:50%;z-index:1}
-#grid .win:after{outline:3px solid #de572a}
+#grid{width:100%;height:0;padding-bottom:100%;position:relative;touch-action:pinch-zoom}
+#drawing{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:none;fill:none}
+#grid button{-webkit-appearance:none;appearance:none;position:absolute;width:calc(100% / 15);height:calc(100% / 15);min-height:0;min-width:0;margin:0;padding:0;background:none;transition:none;-webkit-tap-highlight-color:transparent}
+.stone{background:radial-gradient(circle at 32% 23%,#626666,#232626 42%,#090b0b 80%);box-shadow:1px 3px 4px #44260e65;border-radius:50%;width:30px;height:30px}
+.stone.white{background:radial-gradient(circle at 33% 25%,white,#fcfcf6 42%,#cecfc6 85%)}
+#version{font:600 12px system-ui;letter-spacing:0;padding:2px 5px;border:1px solid var(--edge);border-radius:6px}
 @media(hover:hover){#grid.ready button:not(.piece):hover{background:#17352f40;transform:scale(.78);border-radius:50%}}
 aside{display:grid;gap:20px}
 .mode,.players{background:#fffef9;border:1px solid #163a2e1a;border-radius:16px;padding:5px}
@@ -70,8 +67,6 @@ button:focus-visible,#grid .aim{outline:3px solid #c44919;outline-offset:2px;z-i
 #grid button:focus-visible,#grid .aim{outline:2px solid #923616;outline-offset:-1px;border-radius:50%}
 #grid .aim:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:84%;aspect-ratio:1;background:#171b19aa;border-radius:50%}
 #grid.light .aim:after{background:#fffdf5ce}
-#grid{touch-action:pinch-zoom}
-#grid .last:before{background:#ef5829;box-shadow:0 0 0 1px white;width:21%}
 #wood{background:repeating-linear-gradient(2deg,#8949120a 0 1px,transparent 1px 6px),repeating-linear-gradient(178deg,#fff4ca16 0 2px,transparent 3px 19px),linear-gradient(115deg,#deb074,#f7d7a2 46%,#e5b371);box-shadow:inset 0 0 0 2px #fff6dc70,inset 0 0 0 6px #97551918,inset 0 0 28px #91450e30,0 5px #aa6935,0 16px 34px #54361024}
 .axis{position:absolute;font:500 12px system-ui;color:#6a431f;transform:translate(-50%,-50%);pointer-events:none}
 .mode,.players,dialog{background:var(--panel);color:var(--ink);border-color:var(--edge)}
@@ -144,8 +139,6 @@ body:not(.classic) #duel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #shop button[aria-pressed=true] *{color:white}
 #shop button:hover:enabled{border-color:#b27621}
 #supply{font-size:13px;color:var(--muted);text-align:center}
-#grid .mine:before{content:"";position:absolute;width:37%;aspect-ratio:1;transform:rotate(45deg);background:#ffe179;border:2px solid #854503;box-shadow:0 0 0 2px #ffefad99;border-radius:2px}
-#grid .cleared:before{content:"";position:absolute;width:60%;aspect-ratio:1;border:2px dashed #973a20;border-radius:50%;background:#ffeed299}
 dialog{max-height:86svh}
 dialog p{font-size:15px}
 dialog select{width:100%;padding:12px;border-radius:10px;background:var(--panel)}
@@ -175,9 +168,9 @@ dialog .row{gap:8px}
  nav button{padding:4px;gap:4px}
  #sound{margin:0 3px 0 0}
 }
-@media(max-width:370px){.logo,nav button:last-child svg{display:none}.hero{padding:6px}.hero div{gap:3px}}
+@media(max-width:410px){.logo,nav button:last-child svg{display:none}.hero{padding:6px}.hero div{gap:3px}}
 </style>
-<header><h1><span class="logo"><i></i><i></i><i></i><i></i></span>松間五子棋</h1>
+<header><h1><span class="logo"><i></i><i></i><i></i><i></i></span>松間五子棋<small id="version">V3</small></h1>
 <nav><button id="ruleset" aria-label="選擇玩法模式">競技場 ▾</button><button id="sound" aria-label="音效" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
 <button onclick="document.querySelector('dialog').showModal()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3q-1 .5-1 2M12 17h.01"/></svg>玩法</button></nav></header>
 <main>
@@ -216,9 +209,40 @@ let ai=true, timer, won=[], enabled=true, audio
 const names=['空位','黑棋','白棋'], dirs=[[1,0],[0,1],[1,1],[1,-1]]
 for(let i=0;i<225;i++){
  const b=document.createElement('button')
+ b.style.left=(i%15*100/15)+'%'
+ b.style.top=(Math.floor(i/15)*100/15)+'%'
  b.onclick=()=>{if(!over()&&!thinking()&&!board[i]) play(i)}
  cells.push(b)
  grid.append(b)
+}
+// One coordinate system for the entire board. Buttons only receive input.
+const drawing=document.createElementNS('http://www.w3.org/2000/svg','svg')
+drawing.id='drawing'
+drawing.setAttribute('viewBox','0 0 1500 1500')
+drawing.setAttribute('preserveAspectRatio','xMidYMid meet')
+drawing.setAttribute('aria-hidden','true')
+grid.append(drawing)
+drawing.innerHTML=`<defs>
+ <radialGradient id="ink" cx=".32" cy=".23" r=".8"><stop stop-color="#626666"/><stop offset=".52" stop-color="#232626"/><stop offset="1" stop-color="#090b0b"/></radialGradient>
+ <radialGradient id="jade" cx=".33" cy=".25" r=".8"><stop stop-color="white"/><stop offset=".52" stop-color="#fcfcf6"/><stop offset="1" stop-color="#cecfc6"/></radialGradient>
+ </defs><path stroke="#79522e" stroke-width="2.5" d="${Array.from({length:15},(_,i)=>'M50 '+(50+100*i)+'h1400 M'+(50+100*i)+' 50v1400').join(' ')}"/>
+ <g id="stones"></g>`
+function drawBoard(last){
+ let art=''
+ board.forEach((v,i)=>{
+  const x=50+100*(i%15),y=50+100*Math.floor(i/15)
+  if(v){
+   art+=`<circle cx="${x+2}" cy="${y+6}" r="45" fill="#44260e" opacity=".26"/>
+    <circle data-cell="${i}" cx="${x}" cy="${y}" r="45" fill="url(#${v===1?'ink':'jade'})"/>`
+   if(won.includes(i))art+=`<circle cx="${x}" cy="${y}" r="46" stroke="#de572a" stroke-width="6"/>`
+   if(i===last)art+=`<circle cx="${x}" cy="${y}" r="10" fill="#ef5829" stroke="white" stroke-width="2"/>`
+  }else{
+   if(arena&&mines.includes(i))art+=`<path d="M${x} ${y-30}l30 30-30 30-30-30Z" fill="#ffe179" stroke="#854503" stroke-width="5"/>`
+   else if(i===112||mines.includes(i))art+=`<circle cx="${x}" cy="${y}" r="9.5" fill="#644120"/>`
+   if(i===last)art+=`<circle cx="${x}" cy="${y}" r="34" stroke="#973a20" stroke-width="5" stroke-dasharray="8 5"/>`
+  }
+ })
+ $('stones').innerHTML=art
 }
 let focusIndex=112, aiming=null
 function focusCell(i){
@@ -463,14 +487,13 @@ function render(){
  $('cpu').setAttribute('aria-pressed',ai)
  $('local').setAttribute('aria-pressed',!ai)
  $('undo').disabled=!n
+ drawBoard(last)
  grid.classList.toggle('ready',ready)
  grid.classList.toggle('light',n%2===1)
  document.querySelectorAll('.person').forEach((el,i)=>el.classList.toggle('active',!over()&&i===n%2))
  cells.forEach((b,i)=>{
   const x=i%15,y=Math.floor(i/15),v=board[i]
-  b.className=(v?'piece'+(v===2?' white':''):[3,7,11].includes(x)&&[3,7,11].includes(y)&&(x!==7&&y!==7||x===y)?'star':'')+(last===i?' last':'')+(won.includes(i)?' win':'')
-  if(arena&&!v&&mines.includes(i))b.className='mine'
-  if(arena&&!v&&last===i)b.className='cleared'
+  b.className=v?'piece':''
   b.setAttribute('aria-label',String.fromCharCode(65+x)+(y+1)+' '+names[v]+(arena&&!v&&mines.includes(i)?' 金礦':''))
   b.style.cursor=ready&&!v?'pointer':'default'
  })
