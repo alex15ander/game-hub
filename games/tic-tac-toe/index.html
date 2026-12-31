@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>圈圈叉叉 Tic-Tac-Toe｜單人・雙人對戰</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --bg-accent: #eae4d8;
+      --surface: #ffffff;
+      --surface-muted: #f7f5f0;
+      --border: #d6cfc2;
+      --border-strong: #b8af9e;
+      --text: #1c1917;
+      --text-muted: #57534e;
+      --x-color: #1d4ed8;
+      --x-bg: #eff6ff;
+      --o-color: #b91c1c;
+      --o-bg: #fef2f2;
+      --win-bg: #fef3c7;
+      --win-line: #d97706;
+      --btn-bg: #1c1917;
+      --btn-text: #ffffff;
+      --btn-hover: #292524;
+      --focus: #2563eb;
+      --shadow: 0 12px 30px rgba(28, 25, 23, 0.08), 0 2px 6px rgba(28, 25, 23, 0.05);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --bg-accent: #162033;
+      --surface: #1e293b;
+      --surface-muted: #263348;
+      --border: #334155;
+      --border-strong: #475569;
+      --text: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --x-color: #60a5fa;
+      --x-bg: #172554;
+      --o-color: #f87171;
+      --o-bg: #450a0a;
+      --win-bg: #422006;
+      --win-line: #fbbf24;
+      --btn-bg: #f1f5f9;
+      --btn-text: #0f172a;
+      --btn-hover: #e2e8f0;
+      --focus: #93c5fd;
+      --shadow: 0 16px 36px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, var(--bg-accent) 0%, transparent 45%),
+        radial-gradient(circle at 85% 90%, var(--bg-accent) 0%, transparent 45%),
+        var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 20px 14px 36px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      padding: 20px 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      line-height: 1.2;
+      letter-spacing: 0.02em;
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .icon-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 1.15rem;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-accent);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Segmented Controls */
+    .controls-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .control-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      min-width: 42px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .seg-btn {
+      min-height: 44px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.9rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn:hover {
+      border-color: var(--border-strong);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      border-color: var(--btn-bg);
+    }
+
+    .ai-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ai-options[hidden] {
+      display: none;
+    }
+
+    /* Scoreboard */
+    .scoreboard {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .score-card {
+      padding: 10px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      text-align: center;
+      transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .score-card.is-turn-x {
+      border-color: var(--x-color);
+      background: var(--x-bg);
+    }
+
+    .score-card.is-turn-o {
+      border-color: var(--o-color);
+      background: var(--o-bg);
+    }
+
+    .score-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .score-label .mark-x {
+      color: var(--x-color);
+      font-weight: 900;
+    }
+
+    .score-label .mark-o {
+      color: var(--o-color);
+      font-weight: 900;
+    }
+
+    .score-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      line-height: 1.25;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Status Banner */
+    .status-bar {
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      text-align: center;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .status-bar.status-x {
+      border-color: var(--x-color);
+      background: var(--x-bg);
+      color: var(--text);
+    }
+
+    .status-bar.status-o {
+      border-color: var(--o-color);
+      background: var(--o-bg);
+      color: var(--text);
+    }
+
+    .status-bar.status-win {
+      border-color: var(--win-line);
+      background: var(--win-bg);
+      color: var(--text);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      display: inline-block;
+      background: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .status-x .status-dot { background: var(--x-color); }
+    .status-o .status-dot { background: var(--o-color); }
+    .status-win .status-dot { background: var(--win-line); }
+
+    /* Board */
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 390px;
+      margin: 0 auto;
+      aspect-ratio: 1 / 1;
+    }
+
+    .board {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .cell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--border);
+      background: var(--surface-muted);
+      cursor: pointer;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .cell:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: var(--bg-accent);
+    }
+
+    .cell:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .cell:disabled {
+      cursor: default;
+    }
+
+    .cell.is-win {
+      background: var(--win-bg);
+      border-color: var(--win-line);
+    }
+
+    .cell-hint {
+      position: absolute;
+      top: 6px;
+      left: 8px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      opacity: 0.55;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .cell svg.mark {
+      width: 62%;
+      height: 62%;
+      overflow: visible;
+    }
+
+    .mark-path {
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 12;
+      stroke-dasharray: 220;
+      stroke-dashoffset: 220;
+      animation: drawMark 0.24s ease-out forwards;
+    }
+
+    .mark-x .mark-path {
+      stroke: var(--x-color);
+    }
+
+    .mark-o .mark-path {
+      stroke: var(--o-color);
+    }
+
+    .mark-o .mark-path {
+      stroke-dasharray: 260;
+      stroke-dashoffset: 260;
+    }
+
+    .win-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .win-stroke {
+      stroke: var(--win-line);
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-dasharray: 420;
+      stroke-dashoffset: 420;
+      animation: drawWinLine 0.34s ease-out forwards;
+    }
+
+    @keyframes drawMark {
+      to { stroke-dashoffset: 0; }
+    }
+
+    @keyframes drawWinLine {
+      to { stroke-dashoffset: 0; }
+    }
+
+    /* Actions */
+    .actions {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn {
+      min-height: 46px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.94rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-accent);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--btn-bg);
+      color: var(--btn-text);
+      border-color: var(--btn-bg);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--btn-hover);
+      border-color: var(--btn-hover);
+    }
+
+    .hint-text {
+      margin: 0;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Accessible Focus */
+    button:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Responsive adjustments for compact phones */
+    @media (max-width: 400px) {
+      body {
+        padding: 12px 10px 24px;
+      }
+
+      .app {
+        padding: 16px 12px 18px;
+        gap: 12px;
+      }
+
+      .title-group h1 {
+        font-size: 1.28rem;
+      }
+
+      .control-label {
+        min-width: 36px;
+        font-size: 0.8rem;
+      }
+
+      .seg-btn {
+        font-size: 0.84rem;
+        padding: 6px 6px;
+      }
+
+      .board {
+        gap: 8px;
+      }
+
+      .actions {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .actions .btn-primary {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .mark-path,
+      .win-stroke {
+        animation: none;
+        stroke-dashoffset: 0;
+      }
+
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="3x3 圈圈叉叉遊戲">
+    <header class="header">
+      <div class="title-group">
+        <h1>圈圈叉叉 3×3</h1>
+        <p id="subtitle">單人挑戰電腦・或與親友同機對戰</p>
+      </div>
+      <div class="icon-actions">
+        <button id="soundToggle" class="icon-btn" type="button" aria-label="切換音效" aria-pressed="true" title="音效開關">
+          🔊
+        </button>
+        <button id="themeToggle" class="icon-btn" type="button" aria-label="切換深色或淺色模式" aria-pressed="false" title="日夜模式">
+          🌙
+        </button>
+      </div>
+    </header>
+
+    <section class="controls-panel" aria-label="遊戲設定">
+      <div class="control-row">
+        <span class="control-label">模式</span>
+        <div class="segmented" role="group" aria-label="選擇遊戲模式">
+          <button class="seg-btn" type="button" data-mode="1p" aria-pressed="true">單人對電腦</button>
+          <button class="seg-btn" type="button" data-mode="2p" aria-pressed="false">雙人同機</button>
+        </div>
+      </div>
+
+      <div id="aiOptions" class="ai-options">
+        <div class="control-row">
+          <span class="control-label">難度</span>
+          <div class="segmented" role="group" aria-label="選擇電腦難度">
+            <button class="seg-btn" type="button" data-diff="easy" aria-pressed="false">簡單</button>
+            <button class="seg-btn" type="button" data-diff="medium" aria-pressed="true">中等</button>
+            <button class="seg-btn" type="button" data-diff="hard" aria-pressed="false">困難</button>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <span class="control-label">先後</span>
+          <div class="segmented" role="group" aria-label="選擇玩家棋子與先後手">
+            <button class="seg-btn" type="button" data-player="X" aria-pressed="true">我先手 (X)</button>
+            <button class="seg-btn" type="button" data-player="O" aria-pressed="false">我後手 (O)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="scoreboard" aria-label="計分板">
+      <div id="scoreCardX" class="score-card">
+        <div id="scoreLabelX" class="score-label"><span class="mark-x">X</span> 玩家</div>
+        <div id="scoreX" class="score-value">0</div>
+      </div>
+      <div class="score-card">
+        <div class="score-label">平手</div>
+        <div id="scoreD" class="score-value">0</div>
+      </div>
+      <div id="scoreCardO" class="score-card">
+        <div id="scoreLabelO" class="score-label"><span class="mark-o">O</span> 電腦</div>
+        <div id="scoreO" class="score-value">0</div>
+      </div>
+    </section>
+
+    <div id="statusBar" class="status-bar" role="status" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="statusText">輪到 X（你）落子</span>
+    </div>
+
+    <div class="board-wrap">
+      <div id="board" class="board" role="grid" aria-label="3乘3棋盤"></div>
+      <svg id="winOverlay" class="win-overlay" viewBox="0 0 300 300" aria-hidden="true"></svg>
+    </div>
+
+    <section class="actions" aria-label="遊戲操作">
+      <button id="newGameBtn" class="btn btn-primary" type="button">再玩一局</button>
+      <button id="undoBtn" class="btn" type="button" disabled>悔棋</button>
+      <button id="resetScoreBtn" class="btn" type="button">重置分數</button>
+    </section>
+
+    <p class="hint-text">鍵盤支援：數字鍵 1–9 落子（對應左到右、上到下）、Z 悔棋、R 重新開局</p>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const WIN_LINES = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8],
+        [0, 3, 6], [1, 4, 7], [2, 5, 8],
+        [0, 4, 8], [2, 4, 6]
+      ];
+
+      const STORAGE_KEY = 'anti_game_tictactoe_v1';
+
+      // Pure game logic (also easy to test independently)
+      function checkWinner(board) {
+        for (const line of WIN_LINES) {
+          const [a, b, c] = line;
+          if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+            return { winner: board[a], line };
+          }
+        }
+        if (board.every(Boolean)) {
+          return { winner: 'D', line: null };
+        }
+        return null;
+      }
+
+      function getEmptyIndices(board) {
+        const out = [];
+        for (let i = 0; i < 9; i++) {
+          if (!board[i]) out.push(i);
+        }
+        return out;
+      }
+
+      function pickRandom(list) {
+        return list[Math.floor(Math.random() * list.length)];
+      }
+
+      function findImmediateMove(board, mark) {
+        for (const [a, b, c] of WIN_LINES) {
+          const cells = [board[a], board[b], board[c]];
+          const marks = cells.filter(v => v === mark).length;
+          const empties = [a, b, c].filter(i => !board[i]);
+          if (marks === 2 && empties.length === 1) {
+            return empties[0];
+          }
+        }
+        return null;
+      }
+
+      function minimax(board, isMaximizing, aiMark, humanMark, depth, alpha, beta) {
+        const result = checkWinner(board);
+        if (result) {
+          if (result.winner === aiMark) return 10 - depth;
+          if (result.winner === humanMark) return depth - 10;
+          return 0;
+        }
+
+        const empties = getEmptyIndices(board);
+        if (isMaximizing) {
+          let best = -Infinity;
+          for (const idx of empties) {
+            board[idx] = aiMark;
+            const score = minimax(board, false, aiMark, humanMark, depth + 1, alpha, beta);
+            board[idx] = null;
+            if (score > best) best = score;
+            if (score > alpha) alpha = score;
+            if (beta <= alpha) break;
+          }
+          return best;
+        } else {
+          let best = Infinity;
+          for (const idx of empties) {
+            board[idx] = humanMark;
+            const score = minimax(board, true, aiMark, humanMark, depth + 1, alpha, beta);
+            board[idx] = null;
+            if (score < best) best = score;
+            if (score < beta) beta = score;
+            if (beta <= alpha) break;
+          }
+          return best;
+        }
+      }
+
+      function chooseBestMove(board, aiMark, difficulty) {
+        const empties = getEmptyIndices(board);
+        if (empties.length === 0) return null;
+
+        if (difficulty === 'easy') {
+          return pickRandom(empties);
+        }
+
+        const humanMark = aiMark === 'X' ? 'O' : 'X';
+
+        if (difficulty === 'medium') {
+          const winMove = findImmediateMove(board, aiMark);
+          if (winMove !== null) return winMove;
+          const blockMove = findImmediateMove(board, humanMark);
+          if (blockMove !== null) return blockMove;
+          if (!board[4]) return 4;
+          const corners = [0, 2, 6, 8].filter(i => !board[i]);
+          if (corners.length > 0 && Math.random() < 0.75) {
+            return pickRandom(corners);
+          }
+          return pickRandom(empties);
+        }
+
+        // Hard: Minimax with alpha-beta pruning (unbeatable)
+        const copy = board.slice();
+        if (empties.length === 9) {
+          return pickRandom([0, 2, 4, 6, 8]);
+        }
+
+        let bestScore = -Infinity;
+        let bestMoves = [];
+        for (const idx of empties) {
+          copy[idx] = aiMark;
+          const score = minimax(copy, false, aiMark, humanMark, 0, -Infinity, Infinity);
+          copy[idx] = null;
+          if (score > bestScore) {
+            bestScore = score;
+            bestMoves = [idx];
+          } else if (score === bestScore) {
+            bestMoves.push(idx);
+          }
+        }
+        return pickRandom(bestMoves);
+      }
+
+      // State
+      const defaultPrefs = {
+        mode: '1p',
+        difficulty: 'medium',
+        humanMark: 'X',
+        sound: true,
+        theme: 'light'
+      };
+
+      const state = {
+        board: Array(9).fill(null),
+        turn: 'X',
+        mode: '1p',
+        difficulty: 'medium',
+        humanMark: 'X',
+        sound: true,
+        theme: 'light',
+        gameOver: false,
+        winner: null,
+        winLine: null,
+        aiThinking: false,
+        aiTimer: null,
+        history: [],
+        lastScoreKey: null,
+        scores: { X: 0, O: 0, D: 0 }
+      };
+
+      // Elements
+      const boardEl = document.getElementById('board');
+      const winOverlay = document.getElementById('winOverlay');
+      const statusBar = document.getElementById('statusBar');
+      const statusText = document.getElementById('statusText');
+      const aiOptions = document.getElementById('aiOptions');
+      const scoreXEl = document.getElementById('scoreX');
+      const scoreOEl = document.getElementById('scoreO');
+      const scoreDEl = document.getElementById('scoreD');
+      const scoreLabelX = document.getElementById('scoreLabelX');
+      const scoreLabelO = document.getElementById('scoreLabelO');
+      const scoreCardX = document.getElementById('scoreCardX');
+      const scoreCardO = document.getElementById('scoreCardO');
+      const newGameBtn = document.getElementById('newGameBtn');
+      const undoBtn = document.getElementById('undoBtn');
+      const resetScoreBtn = document.getElementById('resetScoreBtn');
+      const soundToggle = document.getElementById('soundToggle');
+      const themeToggle = document.getElementById('themeToggle');
+      const subtitleEl = document.getElementById('subtitle');
+
+      const cellButtons = [];
+      let audioCtx = null;
+
+      function loadPrefs() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved.mode === '1p' || saved.mode === '2p') state.mode = saved.mode;
+          if (['easy', 'medium', 'hard'].includes(saved.difficulty)) state.difficulty = saved.difficulty;
+          if (saved.humanMark === 'X' || saved.humanMark === 'O') state.humanMark = saved.humanMark;
+          if (typeof saved.sound === 'boolean') state.sound = saved.sound;
+          if (saved.theme === 'light' || saved.theme === 'dark') state.theme = saved.theme;
+          if (saved.scores && typeof saved.scores === 'object') {
+            state.scores.X = Number.isInteger(saved.scores.X) && saved.scores.X >= 0 ? saved.scores.X : 0;
+            state.scores.O = Number.isInteger(saved.scores.O) && saved.scores.O >= 0 ? saved.scores.O : 0;
+            state.scores.D = Number.isInteger(saved.scores.D) && saved.scores.D >= 0 ? saved.scores.D : 0;
+          }
+        } catch (_err) {
+          Object.assign(state, defaultPrefs);
+        }
+      }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            mode: state.mode,
+            difficulty: state.difficulty,
+            humanMark: state.humanMark,
+            sound: state.sound,
+            theme: state.theme,
+            scores: state.scores
+          }));
+        } catch (_err) {
+          // Ignore storage quota or privacy restrictions
+        }
+      }
+
+      // Simple Web Audio synth
+      function getAudioContext() {
+        if (!state.sound) return null;
+        try {
+          if (!audioCtx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            audioCtx = new AudioCtx();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+          return audioCtx;
+        } catch (_err) {
+          return null;
+        }
+      }
+
+      function playTone(freq, duration, type = 'sine', delay = 0, gainValue = 0.08) {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const start = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(gainValue, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.02);
+      }
+
+      function playSound(kind) {
+        if (!state.sound) return;
+        if (kind === 'X') {
+          playTone(460, 0.11, 'triangle', 0, 0.08);
+        } else if (kind === 'O') {
+          playTone(360, 0.12, 'sine', 0, 0.08);
+        } else if (kind === 'win') {
+          playTone(523.25, 0.16, 'triangle', 0, 0.08);
+          playTone(659.25, 0.16, 'triangle', 0.09, 0.08);
+          playTone(783.99, 0.28, 'triangle', 0.18, 0.09);
+        } else if (kind === 'draw') {
+          playTone(392, 0.14, 'sine', 0, 0.06);
+          playTone(349.23, 0.22, 'sine', 0.11, 0.06);
+        } else if (kind === 'reset') {
+          playTone(300, 0.08, 'sine', 0, 0.05);
+        }
+      }
+
+      function getAiMark() {
+        return state.humanMark === 'X' ? 'O' : 'X';
+      }
+
+      function getPlayerRoleLabel(mark) {
+        if (state.mode === '2p') {
+          return mark === 'X' ? '玩家 1' : '玩家 2';
+        }
+        return mark === state.humanMark ? '你' : '電腦';
+      }
+
+      function createMarkSVG(mark) {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 100 100');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.classList.add('mark', mark === 'X' ? 'mark-x' : 'mark-o');
+
+        if (mark === 'X') {
+          const p1 = document.createElementNS(ns, 'path');
+          p1.setAttribute('d', 'M22 22 L78 78');
+          p1.classList.add('mark-path');
+          const p2 = document.createElementNS(ns, 'path');
+          p2.setAttribute('d', 'M78 22 L22 78');
+          p2.classList.add('mark-path');
+          p2.style.animationDelay = '0.07s';
+          svg.append(p1, p2);
+        } else {
+          const circle = document.createElementNS(ns, 'circle');
+          circle.setAttribute('cx', '50');
+          circle.setAttribute('cy', '50');
+          circle.setAttribute('r', '31');
+          circle.classList.add('mark-path');
+          svg.append(circle);
+        }
+        return svg;
+      }
+
+      function drawWinLine(line) {
+        winOverlay.innerHTML = '';
+        if (!line) return;
+        const coord = (idx) => {
+          const col = idx % 3;
+          const row = Math.floor(idx / 3);
+          return [col * 100 + 50, row * 100 + 50];
+        };
+        const [x1, y1] = coord(line[0]);
+        const [x2, y2] = coord(line[2]);
+        const ns = 'http://www.w3.org/2000/svg';
+        const el = document.createElementNS(ns, 'line');
+        el.setAttribute('x1', String(x1));
+        el.setAttribute('y1', String(y1));
+        el.setAttribute('x2', String(x2));
+        el.setAttribute('y2', String(y2));
+        el.classList.add('win-stroke');
+        winOverlay.append(el);
+      }
+
+      function buildBoard() {
+        boardEl.innerHTML = '';
+        cellButtons.length = 0;
+        for (let i = 0; i < 9; i++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cell';
+          btn.dataset.index = String(i);
+          btn.setAttribute('role', 'gridcell');
+          btn.addEventListener('click', () => handleCellClick(i));
+          boardEl.append(btn);
+          cellButtons.push(btn);
+        }
+      }
+
+      function updateThemeAndSoundUI() {
+        document.documentElement.setAttribute('data-theme', state.theme);
+        themeToggle.textContent = state.theme === 'dark' ? '☀️' : '🌙';
+        themeToggle.setAttribute('aria-pressed', String(state.theme === 'dark'));
+        themeToggle.title = state.theme === 'dark' ? '切換淺色模式' : '切換深色模式';
+
+        soundToggle.textContent = state.sound ? '🔊' : '🔇';
+        soundToggle.setAttribute('aria-pressed', String(state.sound));
+        soundToggle.title = state.sound ? '關閉音效' : '開啟音效';
+      }
+
+      function renderControls() {
+        document.querySelectorAll('[data-mode]').forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.mode === state.mode));
+        });
+        document.querySelectorAll('[data-diff]').forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.diff === state.difficulty));
+        });
+        document.querySelectorAll('[data-player]').forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.player === state.humanMark));
+        });
+
+        aiOptions.hidden = state.mode === '2p';
+        subtitleEl.textContent = state.mode === '1p'
+          ? `單人模式（${state.difficulty === 'easy' ? '簡單' : state.difficulty === 'medium' ? '中等' : '困難'}）`
+          : '雙人同機對戰・輪流落子';
+      }
+
+      function renderScoreboard() {
+        scoreLabelX.innerHTML = `<span class="mark-x">X</span> ${getPlayerRoleLabel('X')}`;
+        scoreLabelO.innerHTML = `<span class="mark-o">O</span> ${getPlayerRoleLabel('O')}`;
+        scoreXEl.textContent = String(state.scores.X);
+        scoreOEl.textContent = String(state.scores.O);
+        scoreDEl.textContent = String(state.scores.D);
+
+        scoreCardX.classList.toggle('is-turn-x', !state.gameOver && state.turn === 'X');
+        scoreCardO.classList.toggle('is-turn-o', !state.gameOver && state.turn === 'O');
+      }
+
+      function renderStatus() {
+        statusBar.className = 'status-bar';
+        if (state.gameOver) {
+          if (state.winner === 'D') {
+            statusText.textContent = '平手！旗鼓相當，再來一局？';
+          } else {
+            statusBar.classList.add('status-win');
+            statusText.textContent = `${state.winner}（${getPlayerRoleLabel(state.winner)}）獲勝！`;
+          }
+          return;
+        }
+
+        if (state.aiThinking) {
+          statusBar.classList.add(state.turn === 'X' ? 'status-x' : 'status-o');
+          statusText.textContent = `電腦（${state.turn}）思考中…`;
+          return;
+        }
+
+        statusBar.classList.add(state.turn === 'X' ? 'status-x' : 'status-o');
+        statusText.textContent = `輪到 ${state.turn}（${getPlayerRoleLabel(state.turn)}）落子`;
+      }
+
+      function renderBoard() {
+        const winSet = new Set(state.winLine || []);
+        for (let i = 0; i < 9; i++) {
+          const btn = cellButtons[i];
+          const val = state.board[i];
+          const prevVal = btn.dataset.val || '';
+          btn.classList.toggle('is-win', winSet.has(i));
+
+          const labelPos = `第 ${Math.floor(i / 3) + 1} 列第 ${(i % 3) + 1} 欄（鍵盤 ${i + 1}）`;
+          if (val) {
+            btn.setAttribute('aria-label', `${labelPos}，已放 ${val}`);
+            btn.disabled = true;
+            if (prevVal !== val) {
+              btn.innerHTML = '';
+              btn.append(createMarkSVG(val));
+              btn.dataset.val = val;
+            }
+          } else {
+            btn.setAttribute('aria-label', `${labelPos}，空格`);
+            btn.disabled = state.gameOver || state.aiThinking;
+            if (prevVal !== '') {
+              btn.innerHTML = '';
+              btn.dataset.val = '';
+            }
+            if (!btn.querySelector('.cell-hint')) {
+              const hint = document.createElement('span');
+              hint.className = 'cell-hint';
+              hint.setAttribute('aria-hidden', 'true');
+              hint.textContent = String(i + 1);
+              btn.append(hint);
+            }
+          }
+        }
+        drawWinLine(state.winLine);
+      }
+
+      function renderUndoButton() {
+        if (state.aiThinking) {
+          undoBtn.disabled = true;
+          return;
+        }
+        if (state.mode === '1p') {
+          const hasHumanMove = state.history.some(m => m.mark === state.humanMark);
+          undoBtn.disabled = !hasHumanMove;
+        } else {
+          undoBtn.disabled = state.history.length === 0;
+        }
+      }
+
+      function renderAll() {
+        updateThemeAndSoundUI();
+        renderControls();
+        renderScoreboard();
+        renderStatus();
+        renderBoard();
+        renderUndoButton();
+      }
+
+      function clearAiTimer() {
+        if (state.aiTimer !== null) {
+          clearTimeout(state.aiTimer);
+          state.aiTimer = null;
+        }
+        state.aiThinking = false;
+      }
+
+      function finishGame(result) {
+        state.gameOver = true;
+        state.winner = result.winner;
+        state.winLine = result.line;
+        state.lastScoreKey = result.winner;
+        state.scores[result.winner] += 1;
+        savePrefs();
+        if (result.winner === 'D') {
+          playSound('draw');
+        } else {
+          playSound('win');
+        }
+      }
+
+      function applyMove(index, mark) {
+        state.board[index] = mark;
+        state.history.push({ index, mark });
+        playSound(mark);
+
+        const result = checkWinner(state.board);
+        if (result) {
+          finishGame(result);
+        } else {
+          state.turn = mark === 'X' ? 'O' : 'X';
+        }
+        renderAll();
+      }
+
+      function maybeTriggerAiTurn() {
+        if (state.gameOver || state.mode !== '1p') return;
+        const aiMark = getAiMark();
+        if (state.turn !== aiMark) return;
+
+        clearAiTimer();
+        state.aiThinking = true;
+        renderStatus();
+        renderBoard();
+        renderUndoButton();
+
+        const delay = state.history.length === 0 ? 280 : 360;
+        state.aiTimer = setTimeout(() => {
+          state.aiTimer = null;
+          state.aiThinking = false;
+          if (state.gameOver) return;
+          const move = chooseBestMove(state.board, aiMark, state.difficulty);
+          if (move !== null) {
+            applyMove(move, aiMark);
+          } else {
+            renderAll();
+          }
+        }, delay);
+      }
+
+      function handleCellClick(index) {
+        if (state.gameOver || state.aiThinking || state.board[index]) return;
+        if (state.mode === '1p' && state.turn !== state.humanMark) return;
+
+        applyMove(index, state.turn);
+        maybeTriggerAiTurn();
+      }
+
+      function startNewGame(playResetSound = false) {
+        clearAiTimer();
+        state.board = Array(9).fill(null);
+        state.turn = 'X';
+        state.gameOver = false;
+        state.winner = null;
+        state.winLine = null;
+        state.history = [];
+        state.lastScoreKey = null;
+        if (playResetSound) playSound('reset');
+        renderAll();
+        maybeTriggerAiTurn();
+      }
+
+      function handleUndo() {
+        if (state.aiThinking || state.history.length === 0) return;
+
+        if (state.lastScoreKey) {
+          state.scores[state.lastScoreKey] = Math.max(0, state.scores[state.lastScoreKey] - 1);
+          state.lastScoreKey = null;
+          savePrefs();
+        }
+
+        if (state.mode === '1p') {
+          const hasHumanMove = state.history.some(m => m.mark === state.humanMark);
+          if (!hasHumanMove) return;
+
+          // Pop back until we also undo the human's latest move
+          while (state.history.length > 0) {
+            const last = state.history.pop();
+            state.board[last.index] = null;
+            if (last.mark === state.humanMark) {
+              break;
+            }
+          }
+          state.turn = state.humanMark;
+        } else {
+          const last = state.history.pop();
+          state.board[last.index] = null;
+          state.turn = last.mark;
+        }
+
+        state.gameOver = false;
+        state.winner = null;
+        state.winLine = null;
+        playSound('reset');
+        renderAll();
+      }
+
+      // Bind controls
+      document.querySelectorAll('[data-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextMode = btn.dataset.mode;
+          if (state.mode === nextMode) return;
+          state.mode = nextMode;
+          savePrefs();
+          startNewGame(true);
+        });
+      });
+
+      document.querySelectorAll('[data-diff]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextDiff = btn.dataset.diff;
+          if (state.difficulty === nextDiff) return;
+          state.difficulty = nextDiff;
+          savePrefs();
+          startNewGame(true);
+        });
+      });
+
+      document.querySelectorAll('[data-player]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const nextPlayer = btn.dataset.player;
+          if (state.humanMark === nextPlayer) return;
+          state.humanMark = nextPlayer;
+          savePrefs();
+          startNewGame(true);
+        });
+      });
+
+      newGameBtn.addEventListener('click', () => startNewGame(true));
+      undoBtn.addEventListener('click', handleUndo);
+
+      resetScoreBtn.addEventListener('click', () => {
+        state.scores = { X: 0, O: 0, D: 0 };
+        savePrefs();
+        startNewGame(true);
+      });
+
+      soundToggle.addEventListener('click', () => {
+        state.sound = !state.sound;
+        savePrefs();
+        updateThemeAndSoundUI();
+        if (state.sound) playSound('X');
+      });
+
+      themeToggle.addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        savePrefs();
+        updateThemeAndSoundUI();
+      });
+
+      // Keyboard shortcuts: 1-9 place mark, Z undo, R new game
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const target = e.target;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+
+        if (e.key >= '1' && e.key <= '9') {
+          const idx = Number(e.key) - 1;
+          handleCellClick(idx);
+        } else if (e.key === 'z' || e.key === 'Z') {
+          handleUndo();
+        } else if (e.key === 'r' || e.key === 'R') {
+          startNewGame(true);
+        }
+      });
+
+      // Init
+      loadPrefs();
+      buildBoard();
+      renderAll();
+      maybeTriggerAiTurn();
+    })();
+  </script>
+</body>
+</html>

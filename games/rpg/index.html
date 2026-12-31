@@ -1,0 +1,4936 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>星界獵手：百殺試煉 — RPG 生存射擊遊戲</title>
+  <style>
+    :root {
+      --bg-arena: #0b101b;
+      --surface: rgba(15, 23, 42, 0.90);
+      --surface-solid: #0f172a;
+      --surface-elevated: #1e293b;
+      --border: rgba(148, 163, 184, 0.28);
+      --border-strong: rgba(148, 163, 184, 0.48);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --hp-color: #ef4444;
+      --hp-bg: #450a0a;
+      --mp-color: #3b82f6;
+      --mp-bg: #172554;
+      --xp-color: #10b981;
+      --xp-bg: #064e3b;
+      --gold-color: #f59e0b;
+      --gold-bright: #fbbf24;
+      --shield-color: #38bdf8;
+
+      --rarity-common: #cbd5e1;
+      --rarity-rare: #38bdf8;
+      --rarity-epic: #c084fc;
+      --rarity-legendary: #fbbf24;
+
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --danger: #f87171;
+      --success: #34d399;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --font-sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-arena);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      touch-action: none;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    button {
+      font-family: inherit;
+      color: var(--text-primary);
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      border-radius: var(--radius-sm);
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: #273549;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    button:focus-visible {
+      outline: 3px solid var(--gold-bright);
+      outline-offset: 2px;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Main Game Stage */
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-arena);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD Layer */
+    #hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #hud.hidden {
+      display: none;
+    }
+
+    .hud-top {
+      display: grid;
+      grid-template-columns: minmax(180px, 260px) 1fr auto;
+      gap: 10px;
+      align-items: start;
+      width: 100%;
+    }
+
+    .hud-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Vitals (Top Left) */
+    .vitals-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .vitals-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .level-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: #6ee7b7;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .gold-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--gold-bright);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .bar-wrap {
+      position: relative;
+      height: 18px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .bar-wrap.xp-wrap {
+      height: 10px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      transition: width 0.12s linear;
+    }
+
+    .bar-fill.hp {
+      background: linear-gradient(90deg, #dc2626, #ef4444);
+    }
+
+    .bar-fill.shield {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      background: rgba(56, 189, 248, 0.55);
+      border-right: 2px solid #bae6fd;
+      transition: width 0.12s linear;
+    }
+
+    .bar-fill.mp {
+      background: linear-gradient(90deg, #2563eb, #3b82f6);
+    }
+
+    .bar-fill.xp {
+      background: linear-gradient(90deg, #059669, #10b981);
+    }
+
+    .bar-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 7px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+      line-height: 1;
+    }
+
+    /* Center Top Stack (Draft Progress + Boss Bar cleanly stacked at top) */
+    .center-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      max-width: 420px;
+      width: 100%;
+      justify-self: center;
+      pointer-events: none;
+    }
+
+    .center-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: 100%;
+    }
+
+    .center-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    .center-meta strong {
+      color: var(--text-primary);
+    }
+
+    .scale-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .kill-bar-wrap {
+      position: relative;
+      height: 22px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #1c1917;
+      border: 1px solid rgba(251, 191, 36, 0.48);
+    }
+
+    .kill-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #d97706, #fbbf24);
+      transition: width 0.15s ease-out;
+    }
+
+    .kill-bar-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 8px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+    }
+
+    /* Boss Bar (sits directly under .center-panel at top of screen, never covers hero) */
+    #boss-bar-container {
+      width: 100%;
+      background: rgba(24, 10, 18, 0.92);
+      border: 1px solid rgba(248, 113, 113, 0.75);
+      border-radius: var(--radius-md);
+      padding: 5px 10px;
+      pointer-events: none;
+      display: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    #boss-bar-container.active {
+      display: block;
+    }
+
+    .boss-title-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fecaca;
+      margin-bottom: 3px;
+    }
+
+    .boss-bar-track {
+      height: 10px;
+      border-radius: 6px;
+      background: #450a0a;
+      overflow: hidden;
+    }
+
+    .boss-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #b91c1c, #f43f5e);
+      width: 100%;
+      transition: width 0.1s linear;
+    }
+
+    /* Top Right Controls */
+    .top-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 10px;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--surface);
+      backdrop-filter: blur(8px);
+    }
+
+    .icon-btn .btn-ico {
+      font-size: 15px;
+      line-height: 1;
+    }
+
+    .icon-btn.active-toggle {
+      border-color: var(--gold-bright);
+      background: rgba(245, 158, 11, 0.2);
+      color: #fef3c7;
+    }
+
+    /* Toast / Onboarding Banner */
+    #toast-area {
+      position: absolute;
+      top: 86px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 15;
+      width: min(92vw, 480px);
+    }
+
+    body.has-boss #toast-area {
+      top: 134px;
+    }
+
+    .toast-msg {
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fef3c7;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      animation: toastIn 0.2s ease-out;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Bottom Dock: Attack Styles + Active Skills + Mini Stats */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .mini-stats-strip {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      pointer-events: auto;
+    }
+
+    .mini-stats-strip span strong {
+      color: var(--text-primary);
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+      max-width: 100%;
+    }
+
+    .control-group {
+      display: flex;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 5px;
+      backdrop-filter: blur(8px);
+    }
+
+    .style-btn {
+      position: relative;
+      min-width: 72px;
+      min-height: 52px;
+      padding: 13px 8px 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(30, 41, 59, 0.72);
+    }
+
+    .style-btn .key-tag,
+    .skill-btn .key-tag {
+      position: absolute;
+      top: 2px;
+      left: 5px;
+      font-size: 9px;
+      line-height: 1.1;
+      color: var(--text-muted);
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .style-btn.selected {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.45);
+      color: #fef3c7;
+    }
+
+    .style-btn .style-sub {
+      font-size: 10px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .skill-btn {
+      position: relative;
+      min-width: 76px;
+      min-height: 54px;
+      padding: 13px 8px 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(30, 58, 138, 0.36);
+      border-color: rgba(96, 165, 250, 0.45);
+      overflow: hidden;
+    }
+
+    .skill-btn.no-mp {
+      border-color: rgba(248, 113, 113, 0.55);
+      background: rgba(69, 10, 10, 0.45);
+    }
+
+    .skill-btn .mp-cost {
+      font-size: 10px;
+      color: #93c5fd;
+      font-weight: 700;
+    }
+
+    .skill-btn.no-mp .mp-cost {
+      color: #fca5a5;
+    }
+
+    .skill-cd-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+      color: #f8fafc;
+      pointer-events: none;
+    }
+
+    .skill-cd-overlay.hidden {
+      display: none;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.80);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 40;
+      overflow-y: auto;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(860px, 100%);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-card.compact {
+      width: min(560px, 100%);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .modal-header button {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.3;
+      color: var(--text-primary);
+    }
+
+    .modal-subtitle {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .primary-btn {
+      min-height: 48px;
+      padding: 12px 22px;
+      background: linear-gradient(135deg, #d97706, #f59e0b);
+      border: 1px solid #fcd34d;
+      color: #0b101b;
+      font-size: 16px;
+      font-weight: 900;
+      border-radius: var(--radius-md);
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35);
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      border-color: #fef3c7;
+    }
+
+    .secondary-btn {
+      min-height: 44px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .danger-btn {
+      min-height: 44px;
+      padding: 10px 16px;
+      background: rgba(185, 28, 28, 0.35);
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* Start Screen */
+    .hero-badge {
+      display: inline-block;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: #fde68a;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .style-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+
+    .diff-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin: 8px 0 14px;
+    }
+
+    .diff-card {
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: var(--radius-md);
+      background: #162033;
+      border: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-height: 78px;
+    }
+
+    .diff-card .diff-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .diff-card .diff-stats {
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .diff-card .diff-dust {
+      margin-top: auto;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fde68a;
+    }
+
+    .diff-card.selected[data-pick-diff="easy"] { border-color: #34d399; background: rgba(16, 185, 129, 0.16); }
+    .diff-card.selected[data-pick-diff="normal"] { border-color: #38bdf8; background: rgba(56, 189, 248, 0.16); }
+    .diff-card.selected[data-pick-diff="hard"] { border-color: #fb923c; background: rgba(249, 115, 22, 0.18); }
+    .diff-card.selected[data-pick-diff="nightmare"] { border-color: #f43f5e; background: rgba(244, 63, 94, 0.2); box-shadow: 0 0 18px rgba(244, 63, 94, 0.24); }
+
+    .diff-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid currentColor;
+      white-space: nowrap;
+    }
+    .diff-badge.easy { color: #6ee7b7; background: rgba(16, 185, 129, 0.16); }
+    .diff-badge.normal { color: #7dd3fc; background: rgba(56, 189, 248, 0.16); }
+    .diff-badge.hard { color: #fdba74; background: rgba(249, 115, 22, 0.18); }
+    .diff-badge.nightmare { color: #fda4af; background: rgba(244, 63, 94, 0.2); }
+
+    .chest-dust-banner {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      color: #fef3c7;
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-bottom: 10px;
+    }
+
+    .name-entry-box {
+      background: #162033;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .name-entry-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fde68a;
+      margin-bottom: 6px;
+    }
+
+    .name-entry-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .name-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 44px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-primary);
+      background: #0b101b;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+    }
+
+    .name-input:focus {
+      outline: 2px solid var(--gold-bright);
+      border-color: var(--gold-bright);
+    }
+
+    .lb-table-scroll {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .lb-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .lb-table th,
+    .lb-table td {
+      padding: 8px 6px;
+      text-align: left;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      vertical-align: middle;
+    }
+
+    .lb-table th {
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .lb-table tr.lb-highlight {
+      background: rgba(245, 158, 11, 0.16);
+    }
+
+    .lb-rank {
+      font-weight: 900;
+      color: var(--gold-bright);
+      white-space: nowrap;
+    }
+
+    .lb-name-main {
+      font-weight: 800;
+      color: var(--text-primary);
+      max-width: 120px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      display: block;
+    }
+
+    .lb-sub-meta {
+      display: none;
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .start-style-card {
+      text-align: left;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: #162033;
+      border: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 132px;
+    }
+
+    .start-style-card.selected {
+      border-color: var(--gold-bright);
+      background: rgba(245, 158, 11, 0.14);
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.4);
+    }
+
+    .start-style-card .ico-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .start-style-card .desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .start-style-card .tag {
+      margin-top: auto;
+      font-size: 11px;
+      color: #fde68a;
+      font-weight: 700;
+    }
+
+    .guide-box {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .guide-box strong {
+      color: var(--text-primary);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .start-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .record-strip {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .record-strip strong {
+      color: var(--gold-bright);
+    }
+
+    /* Card Draft Modal (3-pick) */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+
+    .draft-card {
+      text-align: left;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: #162033;
+      border: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 210px;
+      position: relative;
+    }
+
+    .draft-card:hover {
+      transform: translateY(-3px);
+    }
+
+    .draft-card.kb-selected,
+    .modal-actions button.kb-selected {
+      outline: 3px solid #fde047;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.35), 0 10px 26px rgba(245, 158, 11, 0.32);
+      transform: translateY(-3px);
+    }
+
+    .start-style-card.kb-selected {
+      outline: 3px solid #fde047;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.35), 0 8px 20px rgba(245, 158, 11, 0.25);
+    }
+
+    .kb-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(251, 191, 36, 0.22);
+      border: 1px solid rgba(251, 191, 36, 0.7);
+      color: #fef08a;
+    }
+
+    .auto-pill {
+      position: absolute;
+      top: 2px;
+      right: 4px;
+      font-size: 9px;
+      line-height: 1.1;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.28);
+      border: 1px solid rgba(52, 211, 153, 0.65);
+      color: #6ee7b7;
+      font-weight: 800;
+    }
+
+    .auto-pill.off {
+      background: rgba(100, 116, 139, 0.25);
+      border-color: rgba(148, 163, 184, 0.4);
+      color: #94a3b8;
+    }
+
+    .draft-card.rarity-common { border-color: rgba(203, 213, 225, 0.55); }
+    .draft-card.rarity-rare { border-color: rgba(56, 189, 248, 0.8); background: linear-gradient(180deg, rgba(14, 116, 144, 0.2), #162033 55%); }
+    .draft-card.rarity-epic { border-color: rgba(192, 132, 252, 0.85); background: linear-gradient(180deg, rgba(107, 33, 168, 0.26), #162033 55%); }
+    .draft-card.rarity-legendary { border-color: rgba(251, 191, 36, 0.95); background: linear-gradient(180deg, rgba(180, 83, 9, 0.3), #162033 55%); box-shadow: 0 0 24px rgba(245, 158, 11, 0.22); }
+
+    .rarity-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      width: fit-content;
+    }
+
+    .rarity-pill.common { background: rgba(203, 213, 225, 0.16); color: #e2e8f0; }
+    .rarity-pill.rare { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+    .rarity-pill.epic { background: rgba(192, 132, 252, 0.22); color: #e9d5ff; }
+    .rarity-pill.legendary { background: rgba(251, 191, 36, 0.24); color: #fde68a; }
+
+    .draft-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .draft-card-icon {
+      font-size: 28px;
+      line-height: 1;
+    }
+
+    .draft-card-name {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .draft-card-cat {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .draft-card-desc {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .draft-card-foot {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.18);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fde68a;
+    }
+
+    /* Chest & Equipment Comparison */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+
+    .item-box {
+      background: #162033;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .item-box.new-item {
+      box-shadow: 0 0 24px rgba(251, 191, 36, 0.16);
+    }
+
+    .stat-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      padding: 4px 0;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.14);
+    }
+
+    .stat-line strong {
+      text-align: right;
+    }
+
+    .delta-pos { color: #34d399; font-weight: 800; }
+    .delta-neg { color: #f87171; font-weight: 800; }
+    .delta-eq  { color: var(--text-muted); font-weight: 700; }
+
+    /* Character / Bag / Altar Tabs */
+    .tabs-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      min-height: 44px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .tab-btn.active {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: var(--gold-bright);
+      color: #fef3c7;
+    }
+
+    .sheet-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .info-section {
+      background: #162033;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    .info-section h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: #fde68a;
+    }
+
+    .equip-slot-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border-radius: var(--radius-sm);
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      margin-bottom: 8px;
+    }
+
+    .equip-slot-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .cards-owned-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .owned-card-chip {
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--border);
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .shop-item {
+      background: #162033;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .shop-item .shop-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .shop-item .shop-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    /* Responsive Breakpoints (Mobile 375px-friendly, Zero Overflow) */
+    @media (max-width: 760px) {
+      .hud-top {
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+          "vitals actions"
+          "center center";
+        gap: 6px;
+      }
+      .vitals-panel { grid-area: vitals; padding: 6px 8px; min-width: 0; }
+      .vitals-header { gap: 4px; font-size: 12px; }
+      .hero-title-suffix { display: none; }
+      .top-actions { grid-area: actions; gap: 4px; }
+      .center-stack { grid-area: center; max-width: 100%; min-width: 0; }
+      .center-panel { padding: 6px 8px; }
+      .center-meta { gap: 4px; font-size: 11px; }
+
+      .icon-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 4px 6px;
+        font-size: 10px;
+      }
+
+      .mini-stats-strip {
+        font-size: 11px;
+        gap: 6px;
+        padding: 3px 9px;
+      }
+
+      .controls-row {
+        gap: 5px;
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .control-group {
+        padding: 4px;
+        gap: 4px;
+        flex: 1 1 auto;
+        justify-content: center;
+      }
+
+      .style-btn {
+        min-width: 0;
+        flex: 1;
+        min-height: 44px;
+        padding: 4px 2px;
+        font-size: 11px;
+      }
+      .style-btn .style-sub,
+      .style-btn .key-tag {
+        display: none;
+      }
+
+      .skill-btn {
+        min-width: 0;
+        flex: 1;
+        min-height: 50px;
+        padding: 11px 2px 3px;
+        font-size: 11px;
+      }
+      .skill-btn .key-tag {
+        display: none;
+      }
+      .auto-pill {
+        font-size: 8px;
+        top: 2px;
+        right: 3px;
+        padding: 0 3px;
+      }
+
+      .style-grid,
+      .diff-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .lb-table {
+        font-size: 12px;
+      }
+
+      .lb-table th,
+      .lb-table td {
+        padding: 7px 4px;
+      }
+
+      .lb-table .col-time,
+      .lb-table .col-date {
+        display: none;
+      }
+
+      .lb-name-main {
+        max-width: 84px;
+      }
+
+      .lb-sub-meta {
+        display: block;
+      }
+
+      .modal-header {
+        margin-bottom: 8px;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .modal-header > div:first-child {
+        flex: 1 1 190px;
+        min-width: 0;
+      }
+
+      .modal-header .secondary-btn {
+        padding: 7px 10px;
+        font-size: 12px;
+        min-height: 40px;
+      }
+
+      .start-footer {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .start-footer-btns {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px !important;
+      }
+
+      .start-footer-btns .primary-btn {
+        grid-column: 1 / -1;
+        width: 100%;
+      }
+
+      .modal-actions {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .modal-actions > div {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px !important;
+      }
+
+      .modal-actions button {
+        width: 100%;
+        font-size: 13px;
+        padding: 10px 12px;
+      }
+
+      .name-entry-row {
+        flex-direction: column;
+      }
+
+      .name-entry-row button {
+        width: 100%;
+      }
+
+      .tab-btn {
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+
+      .stat-line {
+        font-size: 12px;
+      }
+
+      .guide-box {
+        grid-template-columns: 1fr;
+      }
+
+      .cards-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+        margin: 8px 0 2px;
+      }
+
+      .draft-card {
+        min-height: auto;
+        padding: 10px 12px;
+        gap: 4px;
+      }
+
+      .draft-card-head-inline {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .draft-card-icon {
+        font-size: 20px;
+      }
+
+      .draft-card-name {
+        font-size: 15px;
+      }
+
+      .draft-card-desc {
+        font-size: 12px;
+        line-height: 1.38;
+      }
+
+      .draft-card-foot {
+        padding-top: 5px;
+        font-size: 11px;
+      }
+
+      .compare-grid,
+      .sheet-grid,
+      .shop-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .modal-card {
+        padding: 12px;
+      }
+
+      .hero-badge {
+        margin-bottom: 4px;
+        padding: 2px 8px;
+        font-size: 11px;
+      }
+
+      .modal-title {
+        font-size: 17px;
+      }
+
+      .modal-subtitle {
+        font-size: 12px;
+        margin-top: 2px;
+      }
+
+      #toast-area {
+        top: 196px;
+      }
+
+      body.has-boss #toast-area {
+        top: 248px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas" aria-label="星界獵手 RPG 射擊戰場"></canvas>
+
+    <!-- Live Combat HUD -->
+    <div id="hud" class="hidden" aria-live="polite">
+      <div class="hud-top">
+        <!-- Top Left: HP / MP / XP -->
+        <div class="hud-panel vitals-panel">
+          <div class="vitals-header">
+            <span class="level-badge tabular" id="hud-level">Lv.1<span class="hero-title-suffix"> 星界獵手</span></span>
+            <span class="gold-chip tabular" id="hud-gold">💰 0</span>
+          </div>
+          <div class="bar-wrap" role="progressbar" aria-label="血量">
+            <div class="bar-fill hp" id="bar-hp"></div>
+            <div class="bar-fill shield" id="bar-shield" style="width:0%"></div>
+            <div class="bar-label tabular">
+              <span>♥ HP</span>
+              <span id="txt-hp">320 / 320</span>
+            </div>
+          </div>
+          <div class="bar-wrap" role="progressbar" aria-label="魔力">
+            <div class="bar-fill mp" id="bar-mp"></div>
+            <div class="bar-label tabular">
+              <span>✦ MP</span>
+              <span id="txt-mp">120 / 120</span>
+            </div>
+          </div>
+          <div class="bar-wrap xp-wrap" role="progressbar" aria-label="經驗值">
+            <div class="bar-fill xp" id="bar-xp" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Top Center Stack: Escalating Kill Card Progress + Boss Bar -->
+        <div class="center-stack">
+          <div class="hud-panel center-panel">
+            <div class="center-meta tabular">
+              <span class="diff-badge normal" id="hud-diff">普通</span>
+              <span>⏱ <strong id="hud-time">00:00</strong></span>
+              <span>💀 <strong id="hud-kills">0</strong></span>
+              <span class="scale-pill" id="hud-scale">怪血 ×1.00</span>
+            </div>
+            <div class="kill-bar-wrap" role="progressbar" aria-label="抽卡進度">
+              <div class="kill-bar-fill" id="bar-kill100"></div>
+              <div class="kill-bar-label tabular">
+                <span>🃏 下次三選一抽卡</span>
+                <span id="txt-kill100">0 / 100</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Boss Bar (stacked cleanly right under top center bar) -->
+          <div id="boss-bar-container">
+            <div class="boss-title-row tabular">
+              <span id="boss-name">👑 菁英首領</span>
+              <span id="boss-hp-txt">0 / 0</span>
+            </div>
+            <div class="boss-bar-track">
+              <div class="boss-bar-fill" id="boss-hp-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top Right: Quick Action Buttons -->
+        <div class="top-actions">
+          <button class="icon-btn active-toggle" id="btn-aim-mode" title="切換自動攻擊與自動放技模式 (Tab)">
+            <span class="btn-ico">🤖</span>
+            <span id="txt-aim-mode">全自動</span>
+          </button>
+          <button class="icon-btn" id="btn-sheet" title="角色屬性、裝備、設定與戰地補給 (C)">
+            <span class="btn-ico">🎒</span>
+            <span>角色/裝</span>
+          </button>
+          <button class="icon-btn" id="btn-sound" title="切換音效開關 (M)">
+            <span class="btn-ico" id="ico-sound">🔊</span>
+            <span>音效</span>
+          </button>
+          <button class="icon-btn" id="btn-pause" title="暫停遊戲 (P / Esc)">
+            <span class="btn-ico">⏸</span>
+            <span>暫停</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Dock -->
+      <div class="hud-bottom">
+        <div class="mini-stats-strip tabular" id="mini-stats">
+          <span>⚔️ 攻 <strong id="st-atk">22</strong></span>
+          <span>🔮 魔 <strong id="st-mag">18</strong></span>
+          <span>⚡ 敏 <strong id="st-agi">14</strong></span>
+          <span>🛡️ 防 <strong id="st-def">8</strong></span>
+          <span>🎁 寶箱 <strong id="st-chests">0</strong></span>
+        </div>
+
+        <div class="controls-row">
+          <!-- Attack Style Switcher -->
+          <div class="control-group" role="group" aria-label="攻擊方式切換">
+            <button class="style-btn selected" data-style="melee" id="style-melee">
+              <span class="key-tag">1</span>
+              <span>⚔️ 近戰</span>
+              <span class="style-sub">重劍橫掃</span>
+            </button>
+            <button class="style-btn" data-style="ranged" id="style-ranged">
+              <span class="key-tag">2</span>
+              <span>🏹 遠程</span>
+              <span class="style-sub">穿透長弓</span>
+            </button>
+            <button class="style-btn" data-style="rapid" id="style-rapid">
+              <span class="key-tag">3</span>
+              <span>🔫 攻速</span>
+              <span class="style-sub">雙槍連射</span>
+            </button>
+            <button class="style-btn" data-style="magic" id="style-magic">
+              <span class="key-tag">4</span>
+              <span>✨ 魔法</span>
+              <span class="style-sub">追蹤奧彈</span>
+            </button>
+          </div>
+
+          <!-- Active Skills -->
+          <div class="control-group" role="group" aria-label="主動技能">
+            <button class="skill-btn" id="skill-q" data-skill="nova">
+              <span class="key-tag">Q</span>
+              <span class="auto-pill" id="auto-nova">自動</span>
+              <span>💥 衝擊波</span>
+              <span class="mp-cost tabular">25 MP</span>
+              <div class="skill-cd-overlay hidden" id="cd-nova"></div>
+            </button>
+            <button class="skill-btn" id="skill-e" data-skill="frost">
+              <span class="key-tag">E</span>
+              <span class="auto-pill" id="auto-frost">自動</span>
+              <span>❄️ 冰霜域</span>
+              <span class="mp-cost tabular">30 MP</span>
+              <div class="skill-cd-overlay hidden" id="cd-frost"></div>
+            </button>
+            <button class="skill-btn" id="skill-r" data-skill="overdrive">
+              <span class="key-tag">R</span>
+              <span class="auto-pill" id="auto-overdrive">自動</span>
+              <span>🔥 超載</span>
+              <span class="mp-cost tabular">40 MP</span>
+              <div class="skill-cd-overlay hidden" id="cd-overdrive"></div>
+            </button>
+            <button class="skill-btn" id="skill-space" data-skill="dash">
+              <span class="key-tag">Space</span>
+              <span>💨 閃現</span>
+              <span class="mp-cost tabular">10 MP</span>
+              <div class="skill-cd-overlay hidden" id="cd-dash"></div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Toasts -->
+    <div id="toast-area" aria-live="polite"></div>
+
+    <!-- START MODAL -->
+    <div class="modal-backdrop" id="modal-start" role="dialog" aria-modal="true" aria-labelledby="start-title">
+      <div class="modal-card">
+        <span class="hero-badge">✦ Roguelite 動作 RPG 生存射擊</span>
+        <div class="modal-header">
+          <div>
+            <h1 class="modal-title" id="start-title">星界獵手：百殺試煉</h1>
+            <p class="modal-subtitle">
+              你位於畫面正中央，四周持續湧現怪潮且血量隨時間攀升。預設開啟<strong>自動攻擊與自動施放強化技能</strong>，抽卡與開寶箱皆可用鍵盤 <code>← / →</code> 選擇＋<code>Enter</code> 確定，免移滑鼠暢快走位！
+            </p>
+          </div>
+        </div>
+
+        <div class="guide-box">
+          <div>
+            <strong>🎮 全自動戰鬥・免滑鼠操作</strong>
+            電腦用 <code>WASD</code>/方向鍵走位，攻擊與 <code>Q/E/R</code> 強化技會自動施放；彈窗全支援 <code>←/→ + Enter</code>！
+          </div>
+          <div>
+            <strong>🃏 成長型三選一抽卡</strong>
+            首抽 100 殺，之後隨等級與時間平滑提高抽卡擊殺門檻，避免頻繁打斷節奏；磁鐵卡還可自動吸取寶箱！
+          </div>
+          <div>
+            <strong>🎁 寶箱與智慧自動篩選</strong>
+            開箱若比身上同部位裝備低 <strong>2 階以上</strong>會直接自動分解換金幣與回血回魔，不再為垃圾裝中斷！
+          </div>
+        </div>
+
+        <div style="font-size: 14px; font-weight: 800; color: #fde68a;">選擇挑戰難度（↑ / ↓ 切換，影響怪物物攻／魔攻與物防／魔防）：</div>
+        <div class="diff-grid" id="start-diff-grid">
+          <button class="diff-card" data-pick-diff="easy">
+            <div class="diff-head"><span>🟢 簡單</span><span>休閒</span></div>
+            <div class="diff-stats">物攻/魔攻 ×0.75<br>物防/魔防 ×0.50</div>
+            <div class="diff-dust">✨ 星塵 ×0.85</div>
+          </button>
+          <button class="diff-card selected" data-pick-diff="normal">
+            <div class="diff-head"><span>🔵 普通</span><span>標準</span></div>
+            <div class="diff-stats">物攻/魔攻 ×1.00<br>物防/魔防 ×1.00</div>
+            <div class="diff-dust">✨ 星塵 ×1.00</div>
+          </button>
+          <button class="diff-card" data-pick-diff="hard">
+            <div class="diff-head"><span>🟠 困難</span><span>進階</span></div>
+            <div class="diff-stats">物攻 ×1.40・魔攻 ×1.45<br>物防/魔防 ×1.65</div>
+            <div class="diff-dust">✨ 星塵 ×1.45</div>
+          </button>
+          <button class="diff-card" data-pick-diff="nightmare">
+            <div class="diff-head"><span>🔴 惡夢</span><span>極限</span></div>
+            <div class="diff-stats">物攻 ×1.95・魔攻 ×2.10<br>物防/魔防 ×2.50</div>
+            <div class="diff-dust">✨ 星塵 ×2.10</div>
+          </button>
+        </div>
+
+        <div style="font-size: 14px; font-weight: 800; color: #fde68a;">選擇初始武器流派（← / → 切換，Enter 開始，戰鬥中可按 1–4 切換）：</div>
+        <div class="style-grid" id="start-style-grid">
+          <button class="start-style-card selected" data-pick-style="melee">
+            <div class="ico-row"><span>⚔️ 近戰重劍</span><span>1</span></div>
+            <div class="desc">寬廣 155° 弧形劍氣與強擊退，不怕被貼臉包圍，自帶防禦優勢。</div>
+            <div class="tag">推薦：穩健清怪・近身爆發</div>
+          </button>
+          <button class="start-style-card" data-pick-style="ranged">
+            <div class="ico-row"><span>🏹 遠程長弓</span><span>2</span></div>
+            <div class="desc">超遠射程、高暴擊與穿透箭矢，專剋成排怪潮與遠程菁英怪。</div>
+            <div class="tag">推薦：精準貫穿・高暴擊</div>
+          </button>
+          <button class="start-style-card" data-pick-style="rapid">
+            <div class="ico-row"><span>🔫 攻速雙槍</span><span>3</span></div>
+            <div class="desc">超高射速雙發彈幕＋高機動性，最容易觸發閃電、冰凍等特效卡。</div>
+            <div class="tag">推薦：極速彈幕・特效流</div>
+          </button>
+          <button class="start-style-card" data-pick-style="magic">
+            <div class="ico-row"><span>✨ 奧術法杖</span><span>4</span></div>
+            <div class="desc">自動追蹤魔法飛彈並造成小範圍爆裂，吃魔法屬性並額外回魔。</div>
+            <div class="tag">推薦：範圍轟炸・技能連發</div>
+          </button>
+        </div>
+
+        <div class="start-footer">
+          <div class="record-strip tabular" id="start-records">
+            <span>最高擊殺：<strong id="rec-kills">0</strong></span>
+            <span>最長存活：<strong id="rec-time">00:00</strong></span>
+            <span>✨ 星塵：<strong id="rec-dust">0</strong></span>
+          </div>
+          <div class="start-footer-btns" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="secondary-btn" id="btn-open-leaderboard">🏆 排行榜</button>
+            <button class="secondary-btn" id="btn-open-altar">✨ 星界祭壇</button>
+            <button class="primary-btn" id="btn-start-game">▶ 立即開始戰鬥</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CARD DRAFT MODAL -->
+    <div class="modal-backdrop hidden" id="modal-draft" role="dialog" aria-modal="true" aria-labelledby="draft-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <span class="hero-badge" id="draft-badge">🏆 試煉達標！戰場已自動暫停</span>
+            <h2 class="modal-title" id="draft-title">三選一強化卡牌（第 1 次）</h2>
+            <p class="modal-subtitle">用鍵盤 <strong>← / →</strong>（或 A / D）左右選擇並按 <strong>Enter</strong> 確定，按 <strong>R</strong> 重抽（也支援點擊或 1/2/3）。</p>
+          </div>
+          <button class="secondary-btn tabular" id="btn-reroll-cards">🎲 重抽卡牌 (R)</button>
+        </div>
+        <div class="cards-grid" id="draft-cards-container"></div>
+      </div>
+    </div>
+
+    <!-- CHEST LOOT MODAL -->
+    <div class="modal-backdrop hidden" id="modal-chest" role="dialog" aria-modal="true" aria-labelledby="chest-title">
+      <div class="modal-card compact">
+        <div class="modal-header">
+          <div>
+            <span class="hero-badge" id="chest-badge">🎁 機率寶箱開啟！戰場已自動暫停</span>
+            <h2 class="modal-title" id="chest-title">獲得新裝備</h2>
+            <p class="modal-subtitle" id="chest-subtitle">用鍵盤 <strong>← / →</strong> 切換「分解／穿戴」，按 <strong>Enter</strong> 立即確定。</p>
+          </div>
+        </div>
+        <div class="chest-dust-banner hidden tabular" id="chest-dust-banner">
+          <span id="chest-dust-text">✨ 寶箱額外開出 +0 星塵（已自動儲存）</span>
+          <span id="chest-dust-total">總計 0</span>
+        </div>
+        <div class="compare-grid" id="chest-compare-grid"></div>
+        <div class="modal-actions">
+          <button class="secondary-btn" id="btn-salvage-item">♻️ 分解換金幣與恢復</button>
+          <button class="primary-btn" id="btn-equip-item">✅ 立即穿戴此裝備</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHARACTER / EQUIPMENT / SHOP MODAL -->
+    <div class="modal-backdrop hidden" id="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title" id="sheet-title">角色面板・裝備・戰地補給</h2>
+            <p class="modal-subtitle">檢視完整 RPG 屬性、已持有卡牌，或消耗金幣即時補強（已自動暫停）。</p>
+          </div>
+          <button class="secondary-btn" id="btn-close-sheet">✕ 返回戰鬥</button>
+        </div>
+
+        <div class="tabs-row" role="tablist">
+          <button class="tab-btn active" data-sheet-tab="stats" role="tab">📊 屬性與裝備</button>
+          <button class="tab-btn" data-sheet-tab="cards" role="tab">🃏 已抽卡牌 (<span id="owned-card-count">0</span>)</button>
+          <button class="tab-btn" data-sheet-tab="shop" role="tab">🛒 戰地補給 (<span id="sheet-gold-txt">0</span> 金幣)</button>
+        </div>
+
+        <div id="sheet-tab-stats" class="sheet-grid"></div>
+        <div id="sheet-tab-cards" class="hidden"></div>
+        <div id="sheet-tab-shop" class="hidden"></div>
+      </div>
+    </div>
+
+    <!-- META ALTAR MODAL (Permanent Upgrades) -->
+    <div class="modal-backdrop hidden" id="modal-altar" role="dialog" aria-modal="true" aria-labelledby="altar-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title" id="altar-title">✨ 星界祭壇 — 局外永久成長</h2>
+            <p class="modal-subtitle">消耗每局累積的「星塵」永久提升角色基礎能力，讓之後每一局更強大。</p>
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <span class="gold-chip tabular" style="font-size:15px;" id="altar-dust-txt">✨ 星塵：0</span>
+            <button class="secondary-btn" id="btn-close-altar">✕ 關閉</button>
+          </div>
+        </div>
+        <div class="shop-grid" id="altar-grid"></div>
+        <div class="modal-actions" style="justify-content: space-between;">
+          <button class="danger-btn" id="btn-reset-save">清除本機存檔</button>
+          <button class="primary-btn" id="btn-altar-start">▶ 帶著強化開始戰鬥</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div class="modal-backdrop hidden" id="modal-pause" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="modal-card compact">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title" id="pause-title">⏸ 戰鬥已暫停</h2>
+            <p class="modal-subtitle">隨時可調整瞄準模式、檢視角色裝備或重新挑戰。</p>
+          </div>
+        </div>
+        <div class="info-section" style="margin-bottom:14px; font-size:13px; line-height:1.65; color:var(--text-secondary);">
+          <div>• <strong>移動</strong>：WASD / 方向鍵，或觸控拖曳虛擬搖桿</div>
+          <div>• <strong>全自動戰鬥</strong>：預設自動攻擊與自動放技（Tab 切換全自動／僅自瞄／手動；F 獨立開關自動放技）</div>
+          <div>• <strong>免滑鼠選卡／換裝</strong>：彈窗出現時用 <code>← / →</code> 選擇並按 <code>Enter</code> 確定（抽卡按 <code>R</code> 重抽）</div>
+          <div>• <strong>裝備自動篩選</strong>：與現有同部位裝備差 2 階以上自動分解換金幣回血（G 鍵切換開關）</div>
+        </div>
+        <div class="modal-actions" style="justify-content: space-between;">
+          <button class="danger-btn" id="btn-pause-quit">結束本局並記錄戰績</button>
+          <div style="display:flex; gap:8px;">
+            <button class="secondary-btn" id="btn-pause-restart">🔄 立即重開</button>
+            <button class="primary-btn" id="btn-pause-resume">▶ 繼續戰鬥</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LEADERBOARD MODAL -->
+    <div class="modal-backdrop hidden" id="modal-leaderboard" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 class="modal-title" id="lb-title">🏆 星界獵手排行榜</h2>
+            <p class="modal-subtitle">每場戰鬥結束自動記錄「難度模式、最終等級與殺怪數」（自動保存於本機）。</p>
+          </div>
+          <button class="secondary-btn" id="btn-close-leaderboard">✕ 關閉</button>
+        </div>
+
+        <div class="tabs-row" role="tablist" id="lb-filter-tabs">
+          <button class="tab-btn active" data-lb-filter="all" role="tab">全部模式</button>
+          <button class="tab-btn" data-lb-filter="easy" role="tab">🟢 簡單</button>
+          <button class="tab-btn" data-lb-filter="normal" role="tab">🔵 普通</button>
+          <button class="tab-btn" data-lb-filter="hard" role="tab">🟠 困難</button>
+          <button class="tab-btn" data-lb-filter="nightmare" role="tab">🔴 惡夢</button>
+        </div>
+
+        <div class="info-section" id="lb-table-wrap"></div>
+      </div>
+    </div>
+
+    <!-- GAME OVER MODAL -->
+    <div class="modal-backdrop hidden" id="modal-gameover" role="dialog" aria-modal="true" aria-labelledby="go-title">
+      <div class="modal-card compact">
+        <div class="modal-header">
+          <div>
+            <span class="hero-badge" style="border-color:rgba(248,113,113,0.6); color:#fecaca; background:rgba(185,28,28,0.2);">試煉結束</span>
+            <h2 class="modal-title" id="go-title">戰鬥結束！本局戰果與排行結算</h2>
+            <p class="modal-subtitle" id="go-subtitle">已自動寫入排行榜並將星塵儲存至星界祭壇。</p>
+          </div>
+        </div>
+        <div class="info-section tabular" id="go-summary" style="margin-bottom:12px;"></div>
+        <div class="name-entry-box">
+          <label for="go-player-name" class="name-entry-label">🏷️ 排行榜顯示名稱（可修改，會自動同步至排行榜）：</label>
+          <div class="name-entry-row">
+            <input type="text" id="go-player-name" class="name-input" maxlength="12" placeholder="輸入你的名稱（預設：無名獵手）" autocomplete="nickname" />
+            <button class="secondary-btn" id="btn-save-name">💾 儲存名稱</button>
+          </div>
+        </div>
+        <div class="modal-actions" style="justify-content: space-between;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="secondary-btn" id="btn-go-leaderboard">🏆 排行榜</button>
+            <button class="secondary-btn" id="btn-go-altar">✨ 星界祭壇</button>
+          </div>
+          <button class="primary-btn" id="btn-go-retry">▶ 再來一局 (Enter)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. PERSISTENT META PROGRESSION & STORAGE
+      // ============================================================
+      const SAVE_KEY = 'astral_hunter_rpg_v1';
+      const DEFAULT_SAVE = {
+        bestKills: 0,
+        bestTime: 0,
+        totalRuns: 0,
+        dust: 0,
+        soundOn: true,
+        lastDifficulty: 'normal',
+        lastPlayerName: '',
+        leaderboard: [],
+        meta: { hp: 0, atk: 0, mag: 0, agi: 0, def: 0, luck: 0 }
+      };
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return structuredClone(DEFAULT_SAVE);
+          const parsed = JSON.parse(raw);
+          return {
+            ...DEFAULT_SAVE,
+            ...parsed,
+            leaderboard: Array.isArray(parsed.leaderboard) ? parsed.leaderboard : [],
+            meta: { ...DEFAULT_SAVE.meta, ...(parsed.meta || {}) }
+          };
+        } catch {
+          return structuredClone(DEFAULT_SAVE);
+        }
+      }
+
+      function persistSave() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+        } catch { /* ignore storage quota errors */ }
+      }
+
+      let saveData = loadSave();
+
+      const META_UPGRADES = [
+        { id: 'hp',   name: '生命湧泉', icon: '♥', desc: '每級永久 +25 最大血量、+0.4 秒回血', baseCost: 30, stepCost: 25, maxLv: 10 },
+        { id: 'atk',  name: '鋒刃鍛造', icon: '⚔️', desc: '每級永久 +4 基礎攻擊（強化近戰/遠程/攻速）', baseCost: 30, stepCost: 25, maxLv: 10 },
+        { id: 'mag',  name: '奧術共鳴', icon: '🔮', desc: '每級永久 +4 基礎魔法、+10 魔力上限', baseCost: 30, stepCost: 25, maxLv: 10 },
+        { id: 'agi',  name: '疾風步伐', icon: '⚡', desc: '每級永久 +3 敏捷（提升攻速、暴擊與移速）', baseCost: 35, stepCost: 30, maxLv: 10 },
+        { id: 'def',  name: '星輝鎧甲', icon: '🛡️', desc: '每級永久 +3 防禦（顯著降低受到傷害）', baseCost: 30, stepCost: 25, maxLv: 10 },
+        { id: 'luck', name: '秘寶直覺', icon: '🎁', desc: '每級永久 +18% 寶箱掉落率與稀有裝備權重', baseCost: 40, stepCost: 35, maxLv: 8 }
+      ];
+
+      // ============================================================
+      // 2. WEB AUDIO PROCEDURAL SOUND ENGINE (Zero external files)
+      // ============================================================
+      const AudioFX = (() => {
+        let ctx = null;
+        let lastShotAt = 0;
+        let lastHitAt = 0;
+
+        function ensure() {
+          if (!saveData.soundOn) return null;
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return null;
+            ctx = new AC();
+          }
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+          return ctx;
+        }
+
+        function tone(freq, endFreq, dur, type = 'sine', gainVal = 0.08, delay = 0) {
+          const ac = ensure();
+          if (!ac) return;
+          const now = ac.currentTime + delay;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(gainVal, now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        }
+
+        return {
+          unlock: () => ensure(),
+          shoot(style) {
+            const t = performance.now();
+            if (t - lastShotAt < 55) return;
+            lastShotAt = t;
+            if (style === 'melee') tone(220, 95, 0.11, 'sawtooth', 0.06);
+            else if (style === 'ranged') tone(520, 240, 0.08, 'triangle', 0.06);
+            else if (style === 'rapid') tone(680, 310, 0.05, 'square', 0.035);
+            else tone(460, 720, 0.10, 'sine', 0.05);
+          },
+          hit(isCrit) {
+            const t = performance.now();
+            if (t - lastHitAt < 45) return;
+            lastHitAt = t;
+            if (isCrit) tone(860, 1280, 0.09, 'triangle', 0.075);
+            else tone(180, 110, 0.05, 'triangle', 0.04);
+          },
+          xp() { tone(660 + Math.random() * 140, 940, 0.06, 'sine', 0.035); },
+          hurt() { tone(150, 65, 0.16, 'sawtooth', 0.09); },
+          skill() {
+            tone(320, 640, 0.18, 'triangle', 0.08);
+            tone(480, 960, 0.22, 'sine', 0.06, 0.05);
+          },
+          levelUp() {
+            [523, 659, 784, 1046].forEach((f, i) => tone(f, f * 1.02, 0.15, 'triangle', 0.07, i * 0.06));
+          },
+          draft() {
+            [440, 554, 659, 880].forEach((f, i) => tone(f, f, 0.22, 'sine', 0.08, i * 0.07));
+          },
+          chest() {
+            [587, 740, 880, 1175].forEach((f, i) => tone(f, f * 1.03, 0.2, 'triangle', 0.085, i * 0.065));
+          },
+          gameOver() {
+            [330, 277, 220, 165].forEach((f, i) => tone(f, f * 0.95, 0.24, 'sawtooth', 0.07, i * 0.1));
+          }
+        };
+      })();
+
+      // ============================================================
+      // 3. GAME DATA: STYLES, CARDS, EQUIPMENT, MONSTERS
+      // ============================================================
+      const RARITIES = {
+        common:    { id: 'common',    label: '普通', rank: 0, color: '#cbd5e1', mult: 1.0,  weight: 46 },
+        rare:      { id: 'rare',      label: '稀有', rank: 1, color: '#38bdf8', mult: 1.45, weight: 32 },
+        epic:      { id: 'epic',      label: '史詩', rank: 2, color: '#c084fc', mult: 2.05, weight: 16 },
+        legendary: { id: 'legendary', label: '傳說', rank: 3, color: '#fbbf24', mult: 2.85, weight: 6 }
+      };
+
+      const DIFFICULTIES = {
+        easy:      { id: 'easy',      label: '簡單', icon: '🟢', pAtk: 0.75, mAtk: 0.75, pDef: 0.50, mDef: 0.50, dustMult: 0.85 },
+        normal:    { id: 'normal',    label: '普通', icon: '🔵', pAtk: 1.00, mAtk: 1.00, pDef: 1.00, mDef: 1.00, dustMult: 1.00 },
+        hard:      { id: 'hard',      label: '困難', icon: '🟠', pAtk: 1.40, mAtk: 1.45, pDef: 1.65, mDef: 1.65, dustMult: 1.45 },
+        nightmare: { id: 'nightmare', label: '惡夢', icon: '🔴', pAtk: 1.95, mAtk: 2.10, pDef: 2.50, mDef: 2.50, dustMult: 2.10 }
+      };
+      const DIFF_ORDER = ['easy', 'normal', 'hard', 'nightmare'];
+
+      const ATTACK_STYLES = {
+        melee: {
+          id: 'melee', name: '近戰重劍', icon: '⚔️',
+          baseCd: 0.92, range: 128, arc: Math.PI * 0.92,
+          atkScale: 1.95, magScale: 0.30, knockback: 230, critBonus: 0.06,
+          color: '#fbbf24', desc: '大弧度重劍橫掃並擊退四周敵人'
+        },
+        ranged: {
+          id: 'ranged', name: '遠程長弓', icon: '🏹',
+          baseCd: 0.78, range: 470, projSpeed: 580, pierce: 2,
+          atkScale: 1.65, magScale: 0.20, knockback: 105, critBonus: 0.15,
+          color: '#38bdf8', desc: '高暴擊穿透箭矢，專打長列與菁英怪'
+        },
+        rapid: {
+          id: 'rapid', name: '攻速雙槍', icon: '🔫',
+          baseCd: 0.36, range: 360, projSpeed: 540, pierce: 0,
+          atkScale: 0.78, magScale: 0.14, knockback: 45, critBonus: 0.05,
+          color: '#f97316', desc: '穩健連發雙彈幕，頻繁觸發特效卡'
+        },
+        magic: {
+          id: 'magic', name: '奧術法杖', icon: '✨',
+          baseCd: 0.76, range: 430, projSpeed: 400, aoeRadius: 60,
+          atkScale: 0.30, magScale: 1.85, knockback: 72, critBonus: 0.08,
+          color: '#c084fc', desc: '自動追蹤魔法彈，命中爆裂並回 2 MP'
+        }
+      };
+
+      const EQUIP_SLOTS = {
+        weapon:    { id: 'weapon',    name: '武器', icon: '⚔️' },
+        armor:     { id: 'armor',     name: '防具', icon: '🛡️' },
+        accessory: { id: 'accessory', name: '飾品', icon: '💍' },
+        relic:     { id: 'relic',     name: '聖物', icon: '🔮' }
+      };
+
+      const EQUIP_TEMPLATES = {
+        weapon: [
+          { base: '星鋼長刃', stats: ['atk', 'crit'] },
+          { base: '疾風獵弓', stats: ['atk', 'agi'] },
+          { base: '秘銀魔杖', stats: ['mag', 'mp'] },
+          { base: '破曉雙銃', stats: ['atk', 'agi', 'crit'] }
+        ],
+        armor: [
+          { base: '星輝胸甲', stats: ['hp', 'def'] },
+          { base: '影織獵衣', stats: ['hp', 'agi', 'def'] },
+          { base: '聖契法袍', stats: ['hp', 'mp', 'mag'] }
+        ],
+        accessory: [
+          { base: '疾影戒環', stats: ['agi', 'crit'] },
+          { base: '魔泉吊墜', stats: ['mag', 'mp', 'cdr'] },
+          { base: '戰神徽記', stats: ['atk', 'hp'] }
+        ],
+        relic: [
+          { base: '貪婪羅盤', stats: ['luck', 'agi'] },
+          { base: '吸血聖杯', stats: ['lifesteal', 'hp'] },
+          { base: '屠龍印記', stats: ['bossDmg', 'atk', 'mag'] }
+        ]
+      };
+
+      const STAT_META = {
+        hp:        { label: '最大血量', suffix: '', fmt: v => `+${Math.round(v)}` },
+        mp:        { label: '最大魔力', suffix: '', fmt: v => `+${Math.round(v)}` },
+        atk:       { label: '攻擊 ATK', suffix: '', fmt: v => `+${Math.round(v)}` },
+        mag:       { label: '魔法 MAG', suffix: '', fmt: v => `+${Math.round(v)}` },
+        agi:       { label: '敏捷 AGI', suffix: '', fmt: v => `+${Math.round(v)}` },
+        def:       { label: '防禦 DEF', suffix: '', fmt: v => `+${Math.round(v)}` },
+        crit:      { label: '暴擊率',   suffix: '%', fmt: v => `+${Math.round(v * 100)}%` },
+        cdr:       { label: '技能冷卻減免', suffix: '%', fmt: v => `+${Math.round(v * 100)}%` },
+        luck:      { label: '掉寶幸運', suffix: '%', fmt: v => `+${Math.round(v * 100)}%` },
+        lifesteal: { label: '擊殺回血', suffix: '', fmt: v => `+${v.toFixed(1)}` },
+        bossDmg:   { label: '菁英/首領增傷', suffix: '%', fmt: v => `+${Math.round(v * 100)}%` }
+      };
+
+      // 20 Distinct Build-Defining Cards for the 100-Kill 3-Pick Draft
+      const CARD_POOL = [
+        {
+          id: 'chain_lightning', name: '連鎖閃電', icon: '⚡', category: '群怪克星', rarity: 'epic', maxLv: 5,
+          desc: (lv) => `攻擊命中時有 ${22 + lv * 8}% 機率釋放閃電，跳躍電擊周圍 ${2 + lv} 隻怪物（吃 MAG 傷害）。`,
+          apply: (p) => { p.mods.chainLv += 1; }
+        },
+        {
+          id: 'frost_bite', name: '極寒冰晶', icon: '❄️', category: '控場反制', rarity: 'rare', maxLv: 5,
+          desc: (lv) => `攻擊附帶緩速 ${28 + lv * 8}%（持續 2.5 秒），並有 ${10 + lv * 5}% 機率直接冰凍怪物。`,
+          apply: (p) => { p.mods.frostLv += 1; }
+        },
+        {
+          id: 'multishot', name: '多重齊射・劍氣擴張', icon: '🔱', category: '流派核心', rarity: 'legendary', maxLv: 3,
+          desc: (lv) => `遠程／攻速／魔法額外 +1 發彈道，近戰斬擊範圍 +24% 與額外劍波（目前 +${lv}）。`,
+          apply: (p) => { p.mods.multiShot += 1; }
+        },
+        {
+          id: 'rapid_fury', name: '狂風連擊', icon: '🌪️', category: '攻速敏捷', rarity: 'common', maxLv: 6,
+          desc: () => `敏捷 +5、攻擊速度 +12%、移動速度 +4%。`,
+          apply: (p) => { p.bonus.agi += 5; p.mods.atkSpeedBonus += 0.12; p.mods.moveSpeedBonus += 0.04; }
+        },
+        {
+          id: 'titan_might', name: '巨力斬殺', icon: '🗡️', category: '物理輸出', rarity: 'common', maxLv: 6,
+          desc: () => `攻擊 ATK +10，並使所有攻擊附帶額外擊退效果 +20%。`,
+          apply: (p) => { p.bonus.atk += 10; p.mods.knockbackBonus += 0.20; }
+        },
+        {
+          id: 'arcane_surge', name: '奧術洪流', icon: '🔮', category: '魔法技能', rarity: 'common', maxLv: 6,
+          desc: () => `魔法 MAG +10、魔力上限 +30、每秒回魔 +2.2，並立即回滿 40% 魔力。`,
+          apply: (p) => { p.bonus.mag += 10; p.bonus.mp += 30; p.mods.mpRegen += 2.2; p.mp = Math.min(getStats().maxMp, p.mp + getStats().maxMp * 0.4); }
+        },
+        {
+          id: 'armor_breaker', name: '破甲獵手', icon: '🎯', category: '菁英克星', rarity: 'rare', maxLv: 5,
+          desc: () => `對高血量重甲怪與菁英／首領傷害 +32%，遠程與雙槍穿透數 +1。`,
+          apply: (p) => { p.mods.bossDmg += 0.32; p.mods.pierceBonus += 1; }
+        },
+        {
+          id: 'vampiric_thirst', name: '嗜血戰意', icon: '🩸', category: '續航生存', rarity: 'rare', maxLv: 5,
+          desc: () => `每擊殺 1 隻怪回復 +1.8 HP，最大血量 +35，並立即回復 30% 血量。`,
+          apply: (p) => { p.mods.lifesteal += 1.8; p.bonus.hp += 35; p.hp = Math.min(getStats().maxHp, p.hp + getStats().maxHp * 0.3); }
+        },
+        {
+          id: 'aegis_bastion', name: '聖盾反傷', icon: '🛡️', category: '防禦反制', rarity: 'rare', maxLv: 5,
+          desc: () => `防禦 DEF +7、每 10 秒自動生成 45 點能量護盾，受擊時震飛周圍怪物。`,
+          apply: (p) => { p.bonus.def += 7; p.mods.shieldMax += 45; p.shield = Math.min(p.mods.shieldMax, p.shield + 45); }
+        },
+        {
+          id: 'crit_assassin', name: '弱點洞悉', icon: '💥', category: '暴擊爆發', rarity: 'rare', maxLv: 5,
+          desc: () => `暴擊率 +12%、暴擊傷害倍率 +35%，敏捷 +4。`,
+          apply: (p) => { p.mods.critChance += 0.12; p.mods.critMult += 0.35; p.bonus.agi += 4; }
+        },
+        {
+          id: 'nova_execute', name: '雷霆處決', icon: '☠️', category: '清場連鎖', rarity: 'epic', maxLv: 4,
+          desc: (lv) => `擊中血量低於 ${16 + lv * 4}% 的普通怪直接斬殺並引發範圍爆破。`,
+          apply: (p) => { p.mods.executeLv += 1; }
+        },
+        {
+          id: 'orbital_blades', name: '星環護刃', icon: '🌀', category: '近身守護', rarity: 'epic', maxLv: 4,
+          desc: (lv) => `召喚 ${lv + 1} 把星界飛刃圍繞自身旋轉切割貼身怪物（吃 ATK+MAG）。`,
+          apply: (p) => { p.mods.orbitalBlades += 1; }
+        },
+        {
+          id: 'treasure_hunter', name: '尋寶直覺', icon: '🎁', category: '寶箱成長', rarity: 'rare', maxLv: 4,
+          desc: () => `寶箱掉落率 +45%、稀有以上裝備權重提高，且立即在身旁生成 1 個寶箱！`,
+          apply: (p) => {
+            p.mods.luck += 0.45;
+            spawnChest(p.wx + 75, p.wy, 'rare');
+          }
+        },
+        {
+          id: 'mana_siphon', name: '魔力虹吸', icon: '💧', category: '技能連發', rarity: 'rare', maxLv: 4,
+          desc: () => `每擊殺回復 +1.6 MP、所有主動技能冷卻 -14%，魔法 +6。`,
+          apply: (p) => { p.mods.mpOnKill += 1.6; p.mods.cdr += 0.14; p.bonus.mag += 6; }
+        },
+        {
+          id: 'burn_embers', name: '熾焰灼燒', icon: '🔥', category: '持續傷害', rarity: 'common', maxLv: 5,
+          desc: () => `攻擊點燃怪物，3 秒內持續造成基於最大血量與 MAG 的灼燒傷害（克制高血怪）。`,
+          apply: (p) => { p.mods.burnLv += 1; }
+        },
+        {
+          id: 'meteor_call', name: '天降星隕', icon: '☄️', category: '史詩爆發', rarity: 'legendary', maxLv: 3,
+          desc: (lv) => `每 4.5 秒自動對怪群最密集處召喚 ${lv} 顆星界隕石造成巨量範圍轟炸！`,
+          apply: (p) => { p.mods.meteorLv += 1; }
+        },
+        {
+          id: 'fortress_heart', name: '泰坦之心', icon: '❤️', category: '生存防禦', rarity: 'common', maxLv: 6,
+          desc: () => `最大血量 +65、防禦 DEF +5、每秒回血 +1.8，立即回復 45% 血量。`,
+          apply: (p) => { p.bonus.hp += 65; p.bonus.def += 5; p.mods.hpRegen += 1.8; p.hp = Math.min(getStats().maxHp, p.hp + getStats().maxHp * 0.45); }
+        },
+        {
+          id: 'magnet_wisdom', name: '星能磁場', icon: '🧲', category: '磁吸尋寶', rarity: 'common', maxLv: 4,
+          desc: (lv) => `經驗與金幣吸取範圍大幅 +115%，且自動遠距磁吸戰場寶箱（寶箱吸取倍率 ×${(1.45 + lv * 0.35).toFixed(2)}），經驗 +25%、金幣 +30%。`,
+          apply: (p) => { p.mods.pickupBonus += 1.15; p.mods.magnetChest += 1; p.mods.xpBonus += 0.25; p.mods.goldBonus += 0.30; }
+        }
+      ];
+
+      // ============================================================
+      // 4. GAME STATE & CORE ENGINE
+      // ============================================================
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+
+      function resizeCanvas() {
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      const SKILLS_DEF = {
+        nova:      { id: 'nova',      name: '衝擊波',   mp: 25, cd: 6.0  },
+        frost:     { id: 'frost',     name: '冰霜域',   mp: 30, cd: 10.0 },
+        overdrive: { id: 'overdrive', name: '狂戰超載', mp: 40, cd: 16.0 },
+        dash:      { id: 'dash',      name: '閃現',     mp: 10, cd: 3.5  }
+      };
+
+      let selectedStartStyle = 'melee';
+      let selectedDifficulty = DIFFICULTIES[saveData.lastDifficulty] ? saveData.lastDifficulty : 'normal';
+      const START_STYLE_ORDER = ['melee', 'ranged', 'rapid', 'magic'];
+      let state = null;
+      let activeModal = 'start'; // 'start' | 'draft' | 'chest' | 'sheet' | 'altar' | 'leaderboard' | 'pause' | 'gameover' | null
+      let currentDraftChoices = [];
+      let draftFocusIdx = 0;
+      let pendingChestItem = null;
+      let chestFocusIdx = 1; // 0 = salvage, 1 = equip
+      let currentSheetTab = 'stats';
+      let currentLbFilter = 'all';
+      let lastRecordedRunId = null;
+      let lbReturnModal = 'start';
+
+      function calcNextDraftStep(draftNum, level, elapsedSec) {
+        if (draftNum <= 0) return 100;
+        const mins = Math.floor(elapsedSec / 60);
+        return Math.round(100 + draftNum * 45 + level * 12 + mins * 25);
+      }
+
+      function createNewGame(startStyle) {
+        const m = saveData.meta;
+        const p = {
+          wx: 0, wy: 0,
+          vx: 0, vy: 0,
+          aimAngle: 0,
+          style: startStyle || 'melee',
+          autoAim: true,
+          autoSkill: true,
+          autoSalvageLowTier: true,
+          autoSkillCheckTimer: 0.35,
+          level: 1,
+          xp: 0,
+          xpNext: 50,
+          gold: 25,
+          kills: 0,
+          draftBaseKills: 0,
+          draftStepKills: 100,
+          nextDraftKills: 100,
+          draftCount: 0,
+          rerollsLeft: 1,
+          chestsOpened: 0,
+          chestDustEarned: 0,
+          autoSalvaged: 0,
+          killsSinceChest: 0,
+          hp: 320 + m.hp * 35,
+          mp: 120 + m.mag * 12,
+          shield: 0,
+          shieldTimer: 0,
+          invuln: 0,
+          dashTimer: 0,
+          dashDirX: 1,
+          dashDirY: 0,
+          overdriveTimer: 0,
+          attackCooldown: 0,
+          meteorTimer: 2.5,
+          orbitAngle: 0,
+          base: {
+            hp: 320 + m.hp * 35,
+            mp: 120 + m.mag * 12,
+            atk: 24 + m.atk * 4,
+            mag: 20 + m.mag * 4,
+            agi: 10 + m.agi * 3,
+            def: 12 + m.def * 3
+          },
+          bonus: { hp: 0, mp: 0, atk: 0, mag: 0, agi: 0, def: 0 },
+          mods: {
+            hpRegen: 2.0 + m.hp * 0.5,
+            mpRegen: 5.8,
+            critChance: 0.08,
+            critMult: 1.75,
+            atkSpeedBonus: 0,
+            moveSpeedBonus: 0,
+            knockbackBonus: 0,
+            cdr: 0,
+            luck: m.luck * 0.18,
+            lifesteal: 0,
+            mpOnKill: 0.8,
+            bossDmg: 0,
+            pierceBonus: 0,
+            multiShot: 0,
+            chainLv: 0,
+            frostLv: 0,
+            burnLv: 0,
+            executeLv: 0,
+            orbitalBlades: 0,
+            meteorLv: 0,
+            shieldMax: 0,
+            pickupBonus: 0,
+            magnetChest: 0,
+            xpBonus: 0,
+            goldBonus: 0
+          },
+          skills: { nova: 0, frost: 0, overdrive: 0, dash: 0 },
+          equip: { weapon: null, armor: null, accessory: null, relic: null },
+          cards: {} // id -> level
+        };
+
+        state = {
+          running: true,
+          paused: false,
+          gameOver: false,
+          difficulty: selectedDifficulty,
+          elapsed: 0,
+          spawnTimer: 0.35,
+          nextBossTime: 75,
+          bossCount: 0,
+          shake: 0,
+          player: p,
+          enemies: [],
+          projectiles: [],
+          enemyBullets: [],
+          slashes: [],
+          zones: [],
+          lightnings: [],
+          particles: [],
+          floatTexts: [],
+          gems: [],
+          chests: [],
+          draftQueue: 0,
+          shopUpgrades: 0
+        };
+
+        // Starter gear so player sees equipment immediately
+        p.equip.weapon = {
+          name: '見習星鋼武器', slot: 'weapon', rarity: 'common', level: 1,
+          stats: { atk: 4, mag: 3 }
+        };
+
+        // Spawn a calm welcoming ring of early monsters
+        for (let i = 0; i < 8; i++) {
+          spawnMonster('slime', 300 + Math.random() * 140);
+        }
+      }
+
+      // Compute full derived RPG stats from base + level + bonus + equipment + active buffs
+      function getStats() {
+        const p = state.player;
+        const eq = { hp: 0, mp: 0, atk: 0, mag: 0, agi: 0, def: 0, crit: 0, cdr: 0, luck: 0, lifesteal: 0, bossDmg: 0 };
+        for (const slot of Object.keys(p.equip)) {
+          const item = p.equip[slot];
+          if (!item) continue;
+          for (const [k, v] of Object.entries(item.stats)) {
+            if (eq[k] !== undefined) eq[k] += v;
+          }
+        }
+        const lv = p.level - 1;
+        const maxHp = Math.round(p.base.hp + lv * 28 + p.bonus.hp + eq.hp);
+        const maxMp = Math.round(p.base.mp + lv * 9 + p.bonus.mp + eq.mp);
+        const atk = Math.round(p.base.atk + lv * 3.5 + p.bonus.atk + eq.atk);
+        const mag = Math.round(p.base.mag + lv * 3.0 + p.bonus.mag + eq.mag);
+        const agi = Math.round(p.base.agi + lv * 1.5 + p.bonus.agi + eq.agi);
+        const def = Math.round(p.base.def + lv * 1.8 + p.bonus.def + eq.def);
+        const mDef = Math.round(def * 0.55 + mag * 0.45);
+
+        const defReduction = def / (def + 40);
+        const mDefReduction = mDef / (mDef + 40);
+        const overdriveBoost = p.overdriveTimer > 0 ? 0.40 : 0;
+        const atkSpeedMult = 1 + agi * 0.009 + p.mods.atkSpeedBonus + overdriveBoost;
+        const moveSpeed = Math.min(245, (138 + agi * 1.05) * (1 + p.mods.moveSpeedBonus));
+        const critChance = Math.min(0.85, p.mods.critChance + agi * 0.004 + eq.crit + (p.overdriveTimer > 0 ? 0.28 : 0));
+        const critMult = p.mods.critMult;
+        const cdr = Math.min(0.55, p.mods.cdr + eq.cdr);
+        const luck = p.mods.luck + eq.luck;
+        const lifesteal = p.mods.lifesteal + eq.lifesteal;
+        const bossDmg = p.mods.bossDmg + eq.bossDmg;
+        const pickupRadius = 110 * (1 + p.mods.pickupBonus);
+        const chestMagnetRadius = p.mods.magnetChest > 0
+          ? pickupRadius * (1.45 + p.mods.magnetChest * 0.35)
+          : 72;
+        const evasion = Math.min(0.32, agi * 0.003);
+
+        return {
+          maxHp, maxMp, atk, mag, agi, def, mDef, defReduction, mDefReduction,
+          atkSpeedMult, moveSpeed, critChance, critMult,
+          cdr, luck, lifesteal, bossDmg, pickupRadius, chestMagnetRadius, evasion
+        };
+      }
+
+      function getMonsterHpMultiplier() {
+        const mins = state ? state.elapsed / 60 : 0;
+        return 1 + mins * 0.68 + Math.pow(mins, 1.55) * 0.32;
+      }
+
+      // ============================================================
+      // 5. INPUT HANDLING (Keyboard + Mouse + Mobile Virtual Joystick)
+      // ============================================================
+      const keys = {};
+      const mouse = { x: viewW / 2, y: viewH / 2, down: false };
+      const joy = { active: false, id: null, sx: 0, sy: 0, cx: 0, cy: 0, dx: 0, dy: 0 };
+
+      window.addEventListener('keydown', (e) => {
+        // Never hijack typing inside text inputs (e.g., player name entry)
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+          if (e.key === 'Enter' && e.target.id === 'go-player-name') {
+            e.preventDefault();
+            saveCurrentRunPlayerName(false);
+            e.target.blur();
+          }
+          return;
+        }
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+
+        // Keyboard navigation for Start screen (↑/↓ select difficulty, ←/→ select style, Enter start)
+        if (activeModal === 'start') {
+          if (k === 'arrowup' || k === 'w') {
+            e.preventDefault();
+            const idx = (DIFF_ORDER.indexOf(selectedDifficulty) + DIFF_ORDER.length - 1) % DIFF_ORDER.length;
+            selectDifficulty(DIFF_ORDER[idx]);
+          } else if (k === 'arrowdown' || k === 's') {
+            e.preventDefault();
+            const idx = (DIFF_ORDER.indexOf(selectedDifficulty) + 1) % DIFF_ORDER.length;
+            selectDifficulty(DIFF_ORDER[idx]);
+          } else if (k === 'arrowleft' || k === 'a') {
+            e.preventDefault();
+            const idx = (START_STYLE_ORDER.indexOf(selectedStartStyle) + START_STYLE_ORDER.length - 1) % START_STYLE_ORDER.length;
+            selectStartStyle(START_STYLE_ORDER[idx]);
+          } else if (k === 'arrowright' || k === 'd') {
+            e.preventDefault();
+            const idx = (START_STYLE_ORDER.indexOf(selectedStartStyle) + 1) % START_STYLE_ORDER.length;
+            selectStartStyle(START_STYLE_ORDER[idx]);
+          } else if (k === '1' || k === '2' || k === '3' || k === '4') {
+            selectStartStyle(START_STYLE_ORDER[Number(k) - 1]);
+          } else if (k === 'enter') {
+            e.preventDefault();
+            startRun();
+          }
+          return;
+        }
+
+        if (activeModal === 'leaderboard' && k === 'escape') {
+          showModal(lbReturnModal);
+          return;
+        }
+
+        // Keyboard navigation for 3-pick Card Draft (←/→ move focus, Enter confirm, R reroll)
+        if (activeModal === 'draft') {
+          if (k === 'arrowleft' || k === 'a') {
+            e.preventDefault();
+            if (currentDraftChoices.length > 0) {
+              draftFocusIdx = (draftFocusIdx + currentDraftChoices.length - 1) % currentDraftChoices.length;
+              updateDraftKeyboardFocus();
+            }
+          } else if (k === 'arrowright' || k === 'd') {
+            e.preventDefault();
+            if (currentDraftChoices.length > 0) {
+              draftFocusIdx = (draftFocusIdx + 1) % currentDraftChoices.length;
+              updateDraftKeyboardFocus();
+            }
+          } else if (k === 'enter' || k === ' ') {
+            e.preventDefault();
+            if (currentDraftChoices[draftFocusIdx]) pickDraftCard(currentDraftChoices[draftFocusIdx]);
+          } else if (k === 'r') {
+            e.preventDefault();
+            $('btn-reroll-cards').click();
+          } else if (k === '1' || k === '2' || k === '3') {
+            const idx = Number(k) - 1;
+            if (currentDraftChoices[idx]) pickDraftCard(currentDraftChoices[idx]);
+          }
+          return;
+        }
+
+        // Keyboard navigation for Chest Equipment Comparison (←/→ choose Salvage/Equip, Enter confirm)
+        if (activeModal === 'chest') {
+          if (k === 'arrowleft' || k === 'a') {
+            e.preventDefault();
+            chestFocusIdx = 0;
+            updateChestKeyboardFocus();
+          } else if (k === 'arrowright' || k === 'd') {
+            e.preventDefault();
+            chestFocusIdx = 1;
+            updateChestKeyboardFocus();
+          } else if (k === 'enter' || k === ' ') {
+            e.preventDefault();
+            if (chestFocusIdx === 0) $('btn-salvage-item').click();
+            else $('btn-equip-item').click();
+          }
+          return;
+        }
+
+        if (activeModal === 'gameover') {
+          if (k === 'enter') {
+            e.preventDefault();
+            saveCurrentRunPlayerName(true);
+            startRun();
+          }
+          return;
+        }
+
+        if (activeModal === 'pause' && (k === 'escape' || k === 'p')) {
+          closeAllModalsAndResume();
+          return;
+        }
+        if (activeModal === 'sheet' && (k === 'escape' || k === 'c' || k === 'i')) {
+          closeAllModalsAndResume();
+          return;
+        }
+        if (activeModal) return;
+
+        if (k === '1') setAttackStyle('melee');
+        else if (k === '2') setAttackStyle('ranged');
+        else if (k === '3') setAttackStyle('rapid');
+        else if (k === '4') setAttackStyle('magic');
+        else if (k === 'q') castSkill('nova');
+        else if (k === 'e') castSkill('frost');
+        else if (k === 'r') castSkill('overdrive');
+        else if (k === ' ') { e.preventDefault(); castSkill('dash'); }
+        else if (k === 'tab') { e.preventDefault(); toggleAimMode(); }
+        else if (k === 'f') toggleAutoSkill();
+        else if (k === 'g') toggleAutoSalvage();
+        else if (k === 'c' || k === 'i') openSheetModal('stats');
+        else if (k === 'p' || k === 'escape') openPauseModal();
+        else if (k === 'm') toggleSound();
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.key.toLowerCase()] = false;
+      });
+
+      canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        mouse.x = e.clientX - rect.left;
+        mouse.y = e.clientY - rect.top;
+      });
+
+      canvas.addEventListener('mousedown', () => {
+        AudioFX.unlock();
+        mouse.down = true;
+      });
+      window.addEventListener('mouseup', () => { mouse.down = false; });
+
+      // Touch Virtual Joystick on Canvas
+      canvas.addEventListener('touchstart', (e) => {
+        AudioFX.unlock();
+        if (activeModal) return;
+        for (const t of e.changedTouches) {
+          if (!joy.active) {
+            joy.active = true;
+            joy.id = t.identifier;
+            joy.sx = t.clientX;
+            joy.sy = t.clientY;
+            joy.cx = t.clientX;
+            joy.cy = t.clientY;
+            joy.dx = 0;
+            joy.dy = 0;
+            break;
+          }
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (!joy.active) return;
+        for (const t of e.changedTouches) {
+          if (t.identifier === joy.id) {
+            const maxR = 52;
+            const ox = t.clientX - joy.sx;
+            const oy = t.clientY - joy.sy;
+            const dist = Math.hypot(ox, oy);
+            if (dist > 4) {
+              const clamped = Math.min(dist, maxR);
+              joy.cx = joy.sx + (ox / dist) * clamped;
+              joy.cy = joy.sy + (oy / dist) * clamped;
+              joy.dx = ox / dist * (clamped / maxR);
+              joy.dy = oy / dist * (clamped / maxR);
+            } else {
+              joy.cx = joy.sx; joy.cy = joy.sy; joy.dx = 0; joy.dy = 0;
+            }
+          }
+        }
+      }, { passive: true });
+
+      function endJoystick(e) {
+        if (!joy.active) return;
+        for (const t of e.changedTouches) {
+          if (t.identifier === joy.id) {
+            joy.active = false;
+            joy.id = null;
+            joy.dx = 0;
+            joy.dy = 0;
+          }
+        }
+      }
+      canvas.addEventListener('touchend', endJoystick, { passive: true });
+      canvas.addEventListener('touchcancel', endJoystick, { passive: true });
+
+      // Auto-pause when tab loses visibility to prevent unfair deaths
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && state && state.running && !state.gameOver && !activeModal) {
+          openPauseModal();
+        }
+      });
+
+      // ============================================================
+      // 6. MONSTER SPAWNING, COMBAT, SKILLS & LOOT
+      // ============================================================
+      function spawnMonster(type, customDist) {
+        const p = state.player;
+        const hpMult = getMonsterHpMultiplier();
+        const angle = Math.random() * Math.PI * 2;
+        const diag = Math.hypot(viewW * 0.5, viewH * 0.5);
+        const dist = customDist || (diag + 45 + Math.random() * 80);
+        const wx = p.wx + Math.cos(angle) * dist;
+        const wy = p.wy + Math.sin(angle) * dist;
+
+        const diff = DIFFICULTIES[state.difficulty] || DIFFICULTIES.normal;
+        const templates = {
+          slime: {
+            name: '星蝕史萊姆', radius: 14, baseHp: 30, speed: 52, pAtk: 8, mAtk: 0, pDef: 3, mDef: 2, xp: 11, gold: 2,
+            color: '#4ade80', stroke: '#14532d', shape: 'slime', isBoss: false, isElite: false
+          },
+          goblin: {
+            name: '疾風掠奪者', radius: 13, baseHp: 38, speed: 80, pAtk: 11, mAtk: 0, pDef: 5, mDef: 3, xp: 15, gold: 3,
+            color: '#fb923c', stroke: '#7c2d12', shape: 'triangle', isBoss: false, isElite: false
+          },
+          brute: {
+            name: '重甲骸骨衛', radius: 21, baseHp: 125, speed: 40, pAtk: 16, mAtk: 0, pDef: 18, mDef: 4, xp: 30, gold: 6,
+            color: '#94a3b8', stroke: '#334155', shape: 'hex', isBoss: false, isElite: false, armored: true
+          },
+          mage: {
+            name: '虛空術士', radius: 15, baseHp: 62, speed: 52, pAtk: 7, mAtk: 15, pDef: 4, mDef: 18, xp: 26, gold: 5,
+            color: '#c084fc', stroke: '#581c87', shape: 'diamond', ranged: true, shootCd: 2.9, isBoss: false, isElite: false
+          },
+          elite: {
+            name: '深淵菁英騎士', radius: 27, baseHp: 480, speed: 60, pAtk: 22, mAtk: 19, pDef: 16, mDef: 13, xp: 115, gold: 26,
+            color: '#f43f5e', stroke: '#ffe4e6', shape: 'crown', isBoss: true, isElite: true, shootCd: 3.1
+          },
+          boss: {
+            name: '星界災厄巨獸', radius: 36, baseHp: 1400, speed: 54, pAtk: 30, mAtk: 28, pDef: 22, mDef: 22, xp: 290, gold: 68,
+            color: '#e11d48', stroke: '#fde047', shape: 'boss', isBoss: true, isElite: true, shootCd: 2.4
+          }
+        };
+
+        const tpl = templates[type] || templates.slime;
+        const maxHp = Math.round(tpl.baseHp * hpMult);
+        const timeAtkScale = 1 + state.elapsed / 300;
+        const timeDefScale = 1 + state.elapsed / 360;
+        const pAtk = Math.max(2, Math.round(tpl.pAtk * diff.pAtk * timeAtkScale));
+        const mAtk = tpl.mAtk > 0 ? Math.max(2, Math.round(tpl.mAtk * diff.mAtk * timeAtkScale)) : 0;
+        const pDef = Math.round(tpl.pDef * diff.pDef * timeDefScale);
+        const mDef = Math.round(tpl.mDef * diff.mDef * timeDefScale);
+
+        state.enemies.push({
+          id: Math.random().toString(36).slice(2),
+          type,
+          name: tpl.name,
+          wx, wy,
+          vx: 0, vy: 0,
+          radius: tpl.radius,
+          hp: maxHp,
+          maxHp,
+          speed: tpl.speed * (1 + Math.min(0.25, state.elapsed / 540)),
+          dmg: pAtk,
+          pAtk,
+          mAtk,
+          pDef,
+          mDef,
+          xp: tpl.xp,
+          gold: tpl.gold,
+          color: tpl.color,
+          stroke: tpl.stroke,
+          shape: tpl.shape,
+          armored: !!tpl.armored,
+          ranged: !!tpl.ranged,
+          isBoss: !!tpl.isBoss,
+          isElite: !!tpl.isElite,
+          shootCd: tpl.shootCd || 0,
+          hitFlash: 0,
+          slowTimer: 0,
+          slowAmt: 0,
+          freezeTimer: 0,
+          burnTimer: 0,
+          burnDps: 0,
+          burnTick: 0,
+          touchCd: 0
+        });
+      }
+
+      function spawnChest(wx, wy, minRarity = 'common') {
+        state.chests.push({
+          wx, wy,
+          minRarity,
+          bob: Math.random() * Math.PI * 2,
+          glow: minRarity === 'epic' ? '#c084fc' : minRarity === 'rare' ? '#38bdf8' : '#fbbf24'
+        });
+      }
+
+      function rollEquipment(minRarity = 'common') {
+        const st = getStats();
+        const order = ['common', 'rare', 'epic', 'legendary'];
+        const minIdx = order.indexOf(minRarity);
+
+        // Luck increases higher rarity weights
+        const weights = [
+          Math.max(12, RARITIES.common.weight - st.luck * 18),
+          RARITIES.rare.weight + st.luck * 6,
+          RARITIES.epic.weight + st.luck * 10,
+          RARITIES.legendary.weight + st.luck * 7
+        ];
+        for (let i = 0; i < minIdx; i++) weights[i] = 0;
+
+        const total = weights.reduce((a, b) => a + b, 0);
+        let r = Math.random() * total;
+        let rarityId = order[minIdx];
+        for (let i = 0; i < order.length; i++) {
+          r -= weights[i];
+          if (r <= 0) { rarityId = order[i]; break; }
+        }
+
+        const slotKeys = Object.keys(EQUIP_SLOTS);
+        const slot = slotKeys[Math.floor(Math.random() * slotKeys.length)];
+        const pool = EQUIP_TEMPLATES[slot];
+        const tpl = pool[Math.floor(Math.random() * pool.length)];
+        const rar = RARITIES[rarityId];
+
+        const tierScale = (1 + state.player.level * 0.14 + state.elapsed / 180) * rar.mult;
+        const prefixes = { common: '精良', rare: '星輝', epic: '虛空', legendary: '神諭' };
+        const stats = {};
+
+        for (const statKey of tpl.stats) {
+          if (statKey === 'hp') stats.hp = Math.round((22 + Math.random() * 14) * tierScale);
+          else if (statKey === 'mp') stats.mp = Math.round((14 + Math.random() * 10) * tierScale);
+          else if (statKey === 'atk') stats.atk = Math.round((4.5 + Math.random() * 3) * tierScale);
+          else if (statKey === 'mag') stats.mag = Math.round((4.5 + Math.random() * 3) * tierScale);
+          else if (statKey === 'agi') stats.agi = Math.round((3.2 + Math.random() * 2.2) * tierScale);
+          else if (statKey === 'def') stats.def = Math.round((3.0 + Math.random() * 2) * tierScale);
+          else if (statKey === 'crit') stats.crit = +(Math.min(0.28, (0.03 + Math.random() * 0.025) * rar.mult)).toFixed(3);
+          else if (statKey === 'cdr') stats.cdr = +(Math.min(0.22, (0.03 + Math.random() * 0.02) * rar.mult)).toFixed(3);
+          else if (statKey === 'luck') stats.luck = +(Math.min(0.6, (0.08 + Math.random() * 0.05) * rar.mult)).toFixed(2);
+          else if (statKey === 'lifesteal') stats.lifesteal = +(0.6 + Math.random() * 0.6 * rar.mult).toFixed(1);
+          else if (statKey === 'bossDmg') stats.bossDmg = +(Math.min(0.55, (0.08 + Math.random() * 0.05) * rar.mult)).toFixed(2);
+        }
+
+        // Epic & Legendary roll an extra bonus affix
+        if (rarityId === 'epic' || rarityId === 'legendary') {
+          const extras = ['atk', 'mag', 'agi', 'def', 'hp'];
+          const ex = extras[Math.floor(Math.random() * extras.length)];
+          stats[ex] = (stats[ex] || 0) + Math.round((ex === 'hp' ? 18 : 3.5) * tierScale);
+        }
+
+        return {
+          name: `${prefixes[rarityId]}・${tpl.base}`,
+          slot,
+          rarity: rarityId,
+          level: state.player.level,
+          stats
+        };
+      }
+
+      function addFloatText(wx, wy, text, color = '#ffffff', size = 14) {
+        if (state.floatTexts.length > 75) state.floatTexts.shift();
+        state.floatTexts.push({ wx, wy, text, color, size, life: 0.72, maxLife: 0.72, vy: -42 });
+      }
+
+      function spawnParticles(wx, wy, color, count = 6, speed = 130) {
+        for (let i = 0; i < count; i++) {
+          if (state.particles.length > 180) break;
+          const a = Math.random() * Math.PI * 2;
+          const s = (0.35 + Math.random() * 0.85) * speed;
+          state.particles.push({
+            wx, wy,
+            vx: Math.cos(a) * s,
+            vy: Math.sin(a) * s,
+            r: 2 + Math.random() * 3,
+            color,
+            life: 0.25 + Math.random() * 0.28,
+            maxLife: 0.53
+          });
+        }
+      }
+
+      function damageEnemy(enemy, rawDmg, opts = {}) {
+        if (!enemy || enemy.hp <= 0) return;
+        const p = state.player;
+        const st = getStats();
+
+        let dmg = rawDmg;
+        // Apply monster Physical DEF (pDef) vs Magic DEF (mDef) based on attack type
+        const rawDef = opts.isMagic ? (enemy.mDef || 0) : (enemy.pDef || 0);
+        const penRatio = Math.min(0.65, (p.cards.armor_breaker || 0) * 0.16);
+        const effDef = rawDef * (1 - penRatio);
+        const defMit = Math.min(0.82, effDef / (effDef + 55));
+        dmg *= (1 - defMit);
+
+        if (enemy.isElite || enemy.isBoss || enemy.armored) {
+          dmg *= (1 + st.bossDmg);
+        }
+
+        let isCrit = false;
+        if (!opts.noCrit && Math.random() < (st.critChance + (opts.critBonus || 0))) {
+          isCrit = true;
+          dmg *= st.critMult;
+        }
+
+        dmg = Math.max(1, Math.round(dmg));
+        enemy.hp -= dmg;
+        enemy.hitFlash = 0.12;
+
+        // Knockback
+        if (opts.kb && opts.dirX !== undefined) {
+          const resist = enemy.isBoss ? 0.15 : enemy.armored ? 0.45 : 1.0;
+          const kbForce = opts.kb * (1 + p.mods.knockbackBonus) * resist;
+          enemy.wx += opts.dirX * kbForce * 0.08;
+          enemy.wy += opts.dirY * kbForce * 0.08;
+        }
+
+        // Card Procs (on primary attacks)
+        if (opts.allowProcs) {
+          // Frost Bite
+          if (p.mods.frostLv > 0) {
+            enemy.slowTimer = 2.5;
+            enemy.slowAmt = Math.min(0.65, 0.28 + p.mods.frostLv * 0.08);
+            if (!enemy.isBoss && Math.random() < (0.10 + p.mods.frostLv * 0.05)) {
+              enemy.freezeTimer = 1.25;
+              spawnParticles(enemy.wx, enemy.wy, '#bae6fd', 5, 80);
+            }
+          }
+          // Burn Embers
+          if (p.mods.burnLv > 0) {
+            enemy.burnTimer = 3.0;
+            enemy.burnDps = (st.mag * 0.45 + enemy.maxHp * 0.03) * p.mods.burnLv;
+          }
+          // Chain Lightning
+          if (p.mods.chainLv > 0 && Math.random() < (0.22 + p.mods.chainLv * 0.08)) {
+            triggerChainLightning(enemy, 2 + p.mods.chainLv, Math.round(st.mag * (0.85 + p.mods.chainLv * 0.25)));
+          }
+          // Execute
+          if (p.mods.executeLv > 0 && !enemy.isBoss && enemy.hp > 0 && enemy.hp / enemy.maxHp < (0.16 + p.mods.executeLv * 0.04)) {
+            enemy.hp = 0;
+            addFloatText(enemy.wx, enemy.wy - 18, '☠️ 處決!', '#f43f5e', 15);
+            spawnParticles(enemy.wx, enemy.wy, '#fb7185', 10, 170);
+            // AoE splash on execute
+            for (const other of state.enemies) {
+              if (other !== enemy && other.hp > 0 && Math.hypot(other.wx - enemy.wx, other.wy - enemy.wy) < 80) {
+                damageEnemy(other, Math.round(st.atk * 0.65 + st.mag * 0.65), { isMagic: true, noCrit: true });
+              }
+            }
+          }
+        }
+
+        AudioFX.hit(isCrit);
+        addFloatText(
+          enemy.wx + (Math.random() - 0.5) * 14,
+          enemy.wy - enemy.radius - 4,
+          isCrit ? `${dmg}!` : `${dmg}`,
+          isCrit ? '#fde047' : opts.isMagic ? '#e9d5ff' : '#ffffff',
+          isCrit ? 16 : 13
+        );
+
+        if (enemy.hp <= 0) {
+          onEnemyKilled(enemy);
+        }
+      }
+
+      function triggerChainLightning(sourceEnemy, jumps, dmg) {
+        const hitSet = new Set([sourceEnemy]);
+        let curr = sourceEnemy;
+        for (let j = 0; j < jumps; j++) {
+          let next = null;
+          let bestD = 190;
+          for (const e of state.enemies) {
+            if (e.hp <= 0 || hitSet.has(e)) continue;
+            const d = Math.hypot(e.wx - curr.wx, e.wy - curr.wy);
+            if (d < bestD) { bestD = d; next = e; }
+          }
+          if (!next) break;
+          hitSet.add(next);
+          state.lightnings.push({ x1: curr.wx, y1: curr.wy, x2: next.wx, y2: next.wy, life: 0.16 });
+          damageEnemy(next, dmg, { isMagic: true, noCrit: false });
+          curr = next;
+        }
+      }
+
+      function onEnemyKilled(enemy) {
+        const p = state.player;
+        const st = getStats();
+        p.kills += 1;
+        p.killsSinceChest += 1;
+
+        spawnParticles(enemy.wx, enemy.wy, enemy.color, enemy.isBoss ? 24 : 7, enemy.isBoss ? 220 : 120);
+
+        // Lifesteal & MP on kill
+        if (st.lifesteal > 0) p.hp = Math.min(st.maxHp, p.hp + st.lifesteal);
+        if (p.mods.mpOnKill > 0) p.mp = Math.min(st.maxMp, p.mp + p.mods.mpOnKill);
+
+        // Drop XP & Gold gem
+        state.gems.push({
+          wx: enemy.wx,
+          wy: enemy.wy,
+          xp: Math.round(enemy.xp * (1 + p.mods.xpBonus)),
+          gold: Math.round(enemy.gold * (1 + p.mods.goldBonus)),
+          big: enemy.isBoss || enemy.armored
+        });
+
+        // Probabilistic Chest Drop + Pity System
+        if (enemy.isBoss) {
+          spawnChest(enemy.wx, enemy.wy, enemy.type === 'boss' ? 'epic' : 'rare');
+          p.killsSinceChest = 0;
+          showToast(`👑 擊敗 ${enemy.name}！必掉高階寶箱！`);
+        } else {
+          const dropChance = 0.018 * (1 + st.luck);
+          const pityTrigger = p.killsSinceChest >= 72;
+          if (Math.random() < dropChance || pityTrigger) {
+            spawnChest(enemy.wx, enemy.wy, 'common');
+            p.killsSinceChest = 0;
+            showToast('🎁 戰場掉落了機率寶箱！快走過去開啟！');
+          }
+        }
+
+        // Check Escalating Kill Milestone for 3-Pick Card Draft
+        while (p.kills >= p.nextDraftKills) {
+          state.draftQueue += 1;
+          p.draftBaseKills = p.nextDraftKills;
+          const upcomingDraftNum = p.draftCount + state.draftQueue;
+          p.draftStepKills = calcNextDraftStep(upcomingDraftNum, p.level, state.elapsed);
+          p.nextDraftKills += p.draftStepKills;
+        }
+      }
+
+      function gainXp(amount) {
+        const p = state.player;
+        p.xp += amount;
+        while (p.xp >= p.xpNext) {
+          p.xp -= p.xpNext;
+          p.level += 1;
+          p.xpNext = Math.round(45 + p.level * 28 + Math.pow(p.level, 1.45) * 10);
+          const st = getStats();
+          p.hp = Math.min(st.maxHp, p.hp + Math.round(st.maxHp * 0.22));
+          p.mp = Math.min(st.maxMp, p.mp + Math.round(st.maxMp * 0.25));
+          AudioFX.levelUp();
+          addFloatText(p.wx, p.wy - 34, `⬆ LV.${p.level} 成長升級!`, '#34d399', 17);
+          // Subtle knockback wave on level up
+          state.zones.push({ wx: p.wx, wy: p.wy, radius: 130, life: 0.35, maxLife: 0.35, color: '#34d399', ringOnly: true });
+          for (const e of state.enemies) {
+            const d = Math.hypot(e.wx - p.wx, e.wy - p.wy);
+            if (d > 1 && d < 140 && !e.isBoss) {
+              e.wx += ((e.wx - p.wx) / d) * 42;
+              e.wy += ((e.wy - p.wy) / d) * 42;
+            }
+          }
+        }
+      }
+
+      function findNearestEnemy(maxRange) {
+        const p = state.player;
+        let best = null;
+        let bestDist = maxRange;
+        for (const e of state.enemies) {
+          if (e.hp <= 0) continue;
+          const d = Math.hypot(e.wx - p.wx, e.wy - p.wy);
+          if (d < bestDist) { bestDist = d; best = e; }
+        }
+        return best;
+      }
+
+      function performPrimaryAttack() {
+        const p = state.player;
+        const st = getStats();
+        const styleDef = ATTACK_STYLES[p.style];
+
+        // Determine aim angle
+        let target = null;
+        if (p.autoAim) {
+          target = findNearestEnemy(styleDef.range + 160);
+          if (target) {
+            p.aimAngle = Math.atan2(target.wy - p.wy, target.wx - p.wx);
+          } else {
+            return; // no enemy near enough to auto-fire
+          }
+        } else {
+          p.aimAngle = Math.atan2(mouse.y - viewH / 2, mouse.x - viewW / 2);
+        }
+
+        const baseDmg = st.atk * styleDef.atkScale + st.mag * styleDef.magScale;
+        const extra = p.mods.multiShot;
+        AudioFX.shoot(p.style);
+
+        if (p.style === 'melee') {
+          const reach = styleDef.range * (1 + extra * 0.24);
+          const arc = Math.min(Math.PI * 1.9, styleDef.arc + extra * 0.45);
+          state.slashes.push({
+            wx: p.wx, wy: p.wy, angle: p.aimAngle, reach, arc,
+            life: 0.18, maxLife: 0.18, color: p.overdriveTimer > 0 ? '#f43f5e' : styleDef.color
+          });
+
+          for (const e of state.enemies) {
+            if (e.hp <= 0) continue;
+            const dx = e.wx - p.wx;
+            const dy = e.wy - p.wy;
+            const d = Math.hypot(dx, dy);
+            if (d <= reach + e.radius) {
+              let diff = Math.atan2(dy, dx) - p.aimAngle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              if (Math.abs(diff) <= arc * 0.55 || d < 32) {
+                const nx = d > 0.1 ? dx / d : Math.cos(p.aimAngle);
+                const ny = d > 0.1 ? dy / d : Math.sin(p.aimAngle);
+                damageEnemy(e, baseDmg, {
+                  critBonus: styleDef.critBonus, kb: styleDef.knockback,
+                  dirX: nx, dirY: ny, allowProcs: true
+                });
+              }
+            }
+          }
+
+          // Extra sword wave if multishot or overdrive
+          if (extra > 0 || p.overdriveTimer > 0) {
+            state.projectiles.push({
+              wx: p.wx, wy: p.wy,
+              vx: Math.cos(p.aimAngle) * 520, vy: Math.sin(p.aimAngle) * 520,
+              radius: 12, dmg: baseDmg * 0.65, pierce: 3, life: 0.65,
+              color: '#fbbf24', style: 'melee', kb: 100, hitSet: new Set()
+            });
+          }
+        } else if (p.style === 'ranged') {
+          const count = 1 + extra;
+          const spread = 0.13;
+          for (let i = 0; i < count; i++) {
+            const a = p.aimAngle + (i - (count - 1) / 2) * spread;
+            state.projectiles.push({
+              wx: p.wx, wy: p.wy,
+              vx: Math.cos(a) * styleDef.projSpeed, vy: Math.sin(a) * styleDef.projSpeed,
+              radius: 6, dmg: baseDmg,
+              pierce: styleDef.pierce + p.mods.pierceBonus + (p.overdriveTimer > 0 ? 2 : 0),
+              life: 0.85, color: styleDef.color, style: 'ranged',
+              kb: styleDef.knockback, critBonus: styleDef.critBonus, hitSet: new Set()
+            });
+          }
+        } else if (p.style === 'rapid') {
+          const count = 2 + extra;
+          const spread = 0.12;
+          for (let i = 0; i < count; i++) {
+            const a = p.aimAngle + (i - (count - 1) / 2) * spread + (Math.random() - 0.5) * 0.05;
+            state.projectiles.push({
+              wx: p.wx + Math.cos(a + Math.PI / 2) * (i % 2 === 0 ? 6 : -6),
+              wy: p.wy + Math.sin(a + Math.PI / 2) * (i % 2 === 0 ? 6 : -6),
+              vx: Math.cos(a) * styleDef.projSpeed, vy: Math.sin(a) * styleDef.projSpeed,
+              radius: 4.5, dmg: baseDmg,
+              pierce: p.mods.pierceBonus + (p.overdriveTimer > 0 ? 1 : 0),
+              life: 0.65, color: styleDef.color, style: 'rapid',
+              kb: styleDef.knockback, critBonus: styleDef.critBonus, hitSet: new Set()
+            });
+          }
+        } else if (p.style === 'magic') {
+          const count = 1 + extra;
+          for (let i = 0; i < count; i++) {
+            const a = p.aimAngle + (i - (count - 1) / 2) * 0.25;
+            state.projectiles.push({
+              wx: p.wx, wy: p.wy,
+              vx: Math.cos(a) * styleDef.projSpeed, vy: Math.sin(a) * styleDef.projSpeed,
+              radius: 8, dmg: baseDmg, pierce: 0, homing: true, aoe: styleDef.aoeRadius,
+              isMagic: true, life: 1.35, color: styleDef.color, style: 'magic',
+              kb: styleDef.knockback, critBonus: styleDef.critBonus, hitSet: new Set()
+            });
+          }
+          p.mp = Math.min(st.maxMp, p.mp + 1.5);
+        }
+
+        p.attackCooldown = styleDef.baseCd / st.atkSpeedMult;
+      }
+
+      function castSkill(skillId, isAuto = false) {
+        if (!state || !state.running || activeModal) return;
+        if (!isAuto) AudioFX.unlock();
+        const p = state.player;
+        const st = getStats();
+        const def = SKILLS_DEF[skillId];
+        if (!def) return;
+        if (p.skills[skillId] > 0) return;
+        if (p.mp < def.mp) {
+          if (!isAuto) showToast(`✦ 魔力不足！${def.name} 需要 ${def.mp} MP`);
+          return;
+        }
+
+        p.mp -= def.mp;
+        p.skills[skillId] = def.cd * (1 - st.cdr);
+        AudioFX.skill();
+
+        if (skillId === 'nova') {
+          const radius = 195;
+          const dmg = Math.round(st.mag * 2.9 + st.atk * 0.8);
+          state.zones.push({ wx: p.wx, wy: p.wy, radius, life: 0.42, maxLife: 0.42, color: '#60a5fa', ringOnly: false });
+          state.shake = Math.max(state.shake, 9);
+          for (const e of state.enemies) {
+            if (e.hp <= 0) continue;
+            const dx = e.wx - p.wx, dy = e.wy - p.wy;
+            const d = Math.hypot(dx, dy);
+            if (d <= radius + e.radius) {
+              const nx = d > 1 ? dx / d : 1, ny = d > 1 ? dy / d : 0;
+              e.freezeTimer = Math.max(e.freezeTimer, 0.7);
+              damageEnemy(e, dmg, { isMagic: true, kb: 340, dirX: nx, dirY: ny, allowProcs: true });
+            }
+          }
+          addFloatText(p.wx, p.wy - 30, '💥 奧術衝擊波!', '#93c5fd', 16);
+        } else if (skillId === 'frost') {
+          state.zones.push({
+            wx: p.wx, wy: p.wy, radius: 175, life: 5.0, maxLife: 5.0,
+            color: '#38bdf8', persistentFrost: true, tick: 0,
+            dps: Math.round(st.mag * 1.15 + st.atk * 0.45)
+          });
+          addFloatText(p.wx, p.wy - 30, '❄️ 冰霜領域展開!', '#7dd3fc', 16);
+        } else if (skillId === 'overdrive') {
+          p.overdriveTimer = 6.0;
+          state.shake = Math.max(state.shake, 6);
+          spawnParticles(p.wx, p.wy, '#fbbf24', 18, 180);
+          addFloatText(p.wx, p.wy - 30, '🔥 狂戰超載 6s!', '#fde047', 17);
+        } else if (skillId === 'dash') {
+          let dx = p.vx, dy = p.vy;
+          const mag = Math.hypot(dx, dy);
+          if (mag > 0.1) { dx /= mag; dy /= mag; }
+          else { dx = Math.cos(p.aimAngle); dy = Math.sin(p.aimAngle); }
+          p.dashDirX = dx;
+          p.dashDirY = dy;
+          p.dashTimer = 0.22;
+          p.invuln = Math.max(p.invuln, 0.35);
+          spawnParticles(p.wx, p.wy, '#38bdf8', 12, 140);
+        }
+      }
+
+      function damagePlayer(rawDmg, dmgType = 'physical') {
+        const p = state.player;
+        if (p.invuln > 0) return;
+        const st = getStats();
+
+        if (Math.random() < st.evasion) {
+          addFloatText(p.wx, p.wy - 26, '⚡ 閃避!', '#38bdf8', 14);
+          p.invuln = 0.25;
+          return;
+        }
+
+        const red = dmgType === 'magic' ? st.mDefReduction : st.defReduction;
+        let dmg = Math.max(2, Math.round(rawDmg * (1 - red)));
+        if (p.shield > 0) {
+          const absorbed = Math.min(p.shield, dmg);
+          p.shield -= absorbed;
+          dmg -= absorbed;
+          // Push enemies back on shield hit
+          for (const e of state.enemies) {
+            const dx = e.wx - p.wx, dy = e.wy - p.wy;
+            const d = Math.hypot(dx, dy);
+            if (d > 1 && d < 120 && !e.isBoss) {
+              e.wx += (dx / d) * 38;
+              e.wy += (dy / d) * 38;
+            }
+          }
+        }
+
+        if (dmg > 0) {
+          p.hp -= dmg;
+          addFloatText(
+            p.wx,
+            p.wy - 28,
+            dmgType === 'magic' ? `-${dmg} 魔` : `-${dmg}`,
+            dmgType === 'magic' ? '#d8b4fe' : '#f87171',
+            16
+          );
+        } else {
+          addFloatText(p.wx, p.wy - 28, '🛡️ 護盾吸收', '#7dd3fc', 13);
+        }
+
+        p.invuln = 0.42;
+        state.shake = Math.max(state.shake, 8);
+        AudioFX.hurt();
+
+        if (p.hp <= 0) {
+          p.hp = 0;
+          triggerGameOver();
+        }
+      }
+
+      // ============================================================
+      // 7. UPDATE LOOP (60fps Fixed-Safe Delta)
+      // ============================================================
+      function update(dt) {
+        if (!state || !state.running || state.paused || state.gameOver || activeModal) return;
+        const p = state.player;
+        const st = getStats();
+
+        state.elapsed += dt;
+        if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
+
+        // Passive Regen & Timers
+        p.hp = Math.min(st.maxHp, p.hp + p.mods.hpRegen * dt);
+        p.mp = Math.min(st.maxMp, p.mp + (p.mods.mpRegen + st.mag * 0.08) * dt);
+        if (p.invuln > 0) p.invuln -= dt;
+        if (p.overdriveTimer > 0) p.overdriveTimer -= dt;
+        for (const sk of Object.keys(p.skills)) {
+          if (p.skills[sk] > 0) p.skills[sk] = Math.max(0, p.skills[sk] - dt);
+        }
+        if (p.mods.shieldMax > 0) {
+          p.shieldTimer += dt;
+          if (p.shieldTimer >= 10) {
+            p.shieldTimer = 0;
+            p.shield = p.mods.shieldMax;
+            addFloatText(p.wx, p.wy - 26, '🛡️ 聖盾充能', '#7dd3fc', 13);
+          }
+        }
+
+        // Player Movement (Camera always stays centered on player!)
+        if (p.dashTimer > 0) {
+          p.dashTimer -= dt;
+          p.wx += p.dashDirX * 720 * dt;
+          p.wy += p.dashDirY * 720 * dt;
+          spawnParticles(p.wx, p.wy, '#38bdf8', 1, 40);
+        } else {
+          let mx = 0, my = 0;
+          if (keys['w'] || keys['arrowup']) my -= 1;
+          if (keys['s'] || keys['arrowdown']) my += 1;
+          if (keys['a'] || keys['arrowleft']) mx -= 1;
+          if (keys['d'] || keys['arrowright']) mx += 1;
+          if (joy.active) {
+            mx += joy.dx;
+            my += joy.dy;
+          }
+          const len = Math.hypot(mx, my);
+          if (len > 0.05) {
+            const norm = len > 1 ? 1 / len : 1;
+            p.vx = mx * norm;
+            p.vy = my * norm;
+            p.wx += p.vx * st.moveSpeed * dt;
+            p.wy += p.vy * st.moveSpeed * dt;
+          } else {
+            p.vx = 0; p.vy = 0;
+          }
+        }
+
+        // Primary Attack (auto-attacks when autoAim is ON)
+        p.attackCooldown -= dt;
+        if (p.attackCooldown <= 0) {
+          if (p.autoAim || mouse.down) {
+            performPrimaryAttack();
+          }
+        }
+
+        // Auto-Cast Active/Buff Skills (Q / E / R) when enemies are nearby
+        if (p.autoSkill) {
+          p.autoSkillCheckTimer -= dt;
+          if (p.autoSkillCheckTimer <= 0) {
+            p.autoSkillCheckTimer = 0.25;
+            let near190 = 0;
+            let near340 = 0;
+            let bossAlive = false;
+            let bossNear = false;
+            for (const e of state.enemies) {
+              if (e.hp <= 0) continue;
+              const d = Math.hypot(e.wx - p.wx, e.wy - p.wy);
+              if (e.isBoss) {
+                bossAlive = true;
+                if (d < 210) bossNear = true;
+              }
+              if (d < 190) near190 += 1;
+              if (d < 340) near340 += 1;
+            }
+            if (p.skills.overdrive <= 0 && p.mp >= SKILLS_DEF.overdrive.mp && (near340 >= 4 || bossAlive)) {
+              castSkill('overdrive', true);
+            } else if (p.skills.nova <= 0 && p.mp >= SKILLS_DEF.nova.mp && (near190 >= 3 || bossNear)) {
+              castSkill('nova', true);
+            } else if (p.skills.frost <= 0 && p.mp >= SKILLS_DEF.frost.mp && (near190 >= 3 || bossNear)) {
+              castSkill('frost', true);
+            }
+          }
+        }
+
+        // Orbital Blades Card
+        if (p.mods.orbitalBlades > 0) {
+          p.orbitAngle += dt * 3.4;
+          const count = p.mods.orbitalBlades + 1;
+          const orbR = 72;
+          for (let i = 0; i < count; i++) {
+            const a = p.orbitAngle + (i * Math.PI * 2) / count;
+            const bx = p.wx + Math.cos(a) * orbR;
+            const by = p.wy + Math.sin(a) * orbR;
+            for (const e of state.enemies) {
+              if (e.hp <= 0 || e.hitFlash > 0.04) continue;
+              if (Math.hypot(e.wx - bx, e.wy - by) < e.radius + 14) {
+                damageEnemy(e, Math.round((st.atk + st.mag) * 0.55), { kb: 50, dirX: Math.cos(a), dirY: Math.sin(a) });
+              }
+            }
+          }
+        }
+
+        // Meteor Call Card
+        if (p.mods.meteorLv > 0) {
+          p.meteorTimer -= dt;
+          if (p.meteorTimer <= 0 && state.enemies.length > 0) {
+            p.meteorTimer = 4.5;
+            for (let m = 0; m < p.mods.meteorLv; m++) {
+              const target = state.enemies[Math.floor(Math.random() * state.enemies.length)];
+              if (!target) break;
+              const mx = target.wx, my = target.wy;
+              state.zones.push({ wx: mx, wy: my, radius: 95, life: 0.45, maxLife: 0.45, color: '#f97316', ringOnly: false });
+              spawnParticles(mx, my, '#fb923c', 14, 180);
+              state.shake = Math.max(state.shake, 6);
+              for (const e of state.enemies) {
+                if (e.hp > 0 && Math.hypot(e.wx - mx, e.wy - my) <= 95 + e.radius) {
+                  damageEnemy(e, Math.round(st.mag * 2.6 + st.atk * 1.1), { isMagic: true, allowProcs: true });
+                }
+              }
+            }
+          }
+        }
+
+        // Dynamic Monster Spawner (Calm, steady pacing with escalating threat)
+        state.spawnTimer -= dt;
+        const maxEnemies = Math.min(120, 28 + Math.floor(state.elapsed * 0.36));
+        if (state.spawnTimer <= 0 && state.enemies.length < maxEnemies) {
+          const mins = state.elapsed / 60;
+          const packSize = 2 + Math.floor(Math.min(4, 0.8 + mins * 0.95));
+          for (let i = 0; i < packSize; i++) {
+            const roll = Math.random();
+            let type = 'slime';
+            if (state.elapsed > 85 && roll < 0.14) type = 'mage';
+            else if (state.elapsed > 50 && roll < 0.32) type = 'brute';
+            else if (state.elapsed > 22 && roll < 0.58) type = 'goblin';
+            spawnMonster(type);
+          }
+          state.spawnTimer = Math.max(0.42, 1.15 - mins * 0.14);
+        }
+
+        // Timed Elite / Boss Spawner
+        if (state.elapsed >= state.nextBossTime) {
+          state.bossCount += 1;
+          const isMajorBoss = state.bossCount % 2 === 0;
+          spawnMonster(isMajorBoss ? 'boss' : 'elite');
+          showToast(isMajorBoss ? '🚨 警告：星界災厄巨獸降臨！' : '⚠️ 菁英首領現身！擊殺必掉高階寶箱！');
+          state.nextBossTime += 75;
+        }
+
+        // Update Projectiles
+        for (let i = state.projectiles.length - 1; i >= 0; i--) {
+          const pr = state.projectiles[i];
+          pr.life -= dt;
+          if (pr.life <= 0) { state.projectiles.splice(i, 1); continue; }
+
+          if (pr.homing) {
+            let best = null, bestD = 260;
+            for (const e of state.enemies) {
+              if (e.hp <= 0 || pr.hitSet.has(e)) continue;
+              const d = Math.hypot(e.wx - pr.wx, e.wy - pr.wy);
+              if (d < bestD) { bestD = d; best = e; }
+            }
+            if (best) {
+              const spd = Math.hypot(pr.vx, pr.vy);
+              const targetA = Math.atan2(best.wy - pr.wy, best.wx - pr.wx);
+              const curA = Math.atan2(pr.vy, pr.vx);
+              let diff = targetA - curA;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              const newA = curA + Math.max(-dt * 6.5, Math.min(dt * 6.5, diff));
+              pr.vx = Math.cos(newA) * spd;
+              pr.vy = Math.sin(newA) * spd;
+            }
+          }
+
+          pr.wx += pr.vx * dt;
+          pr.wy += pr.vy * dt;
+
+          // Hitbox check (generous monster hitbox for great game feel!)
+          let removed = false;
+          for (const e of state.enemies) {
+            if (e.hp <= 0 || pr.hitSet.has(e)) continue;
+            if (Math.hypot(e.wx - pr.wx, e.wy - pr.wy) <= e.radius + pr.radius + 5) {
+              pr.hitSet.add(e);
+              const spd = Math.hypot(pr.vx, pr.vy) || 1;
+              damageEnemy(e, pr.dmg, {
+                isMagic: pr.isMagic, critBonus: pr.critBonus, kb: pr.kb,
+                dirX: pr.vx / spd, dirY: pr.vy / spd, allowProcs: true
+              });
+
+              if (pr.aoe) {
+                state.zones.push({ wx: pr.wx, wy: pr.wy, radius: pr.aoe, life: 0.2, maxLife: 0.2, color: '#c084fc', ringOnly: false });
+                for (const other of state.enemies) {
+                  if (other !== e && other.hp > 0 && Math.hypot(other.wx - pr.wx, other.wy - pr.wy) <= pr.aoe + other.radius) {
+                    damageEnemy(other, pr.dmg * 0.6, { isMagic: true, noCrit: true });
+                  }
+                }
+              }
+
+              if (pr.pierce > 0) {
+                pr.pierce -= 1;
+                pr.dmg *= 0.88;
+              } else {
+                state.projectiles.splice(i, 1);
+                removed = true;
+                break;
+              }
+            }
+          }
+          if (removed) continue;
+        }
+
+        // Update Enemy Bullets
+        for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
+          const b = state.enemyBullets[i];
+          b.life -= dt;
+          b.wx += b.vx * dt;
+          b.wy += b.vy * dt;
+          if (b.life <= 0) { state.enemyBullets.splice(i, 1); continue; }
+          // Forgiving player hurtbox (radius 11)
+          if (Math.hypot(b.wx - p.wx, b.wy - p.wy) < 11 + b.radius) {
+            damagePlayer(b.dmg, 'magic');
+            state.enemyBullets.splice(i, 1);
+          }
+        }
+
+        // Update Persistent Zones (Frost Domain, etc.)
+        for (let i = state.zones.length - 1; i >= 0; i--) {
+          const z = state.zones[i];
+          z.life -= dt;
+          if (z.life <= 0) { state.zones.splice(i, 1); continue; }
+          if (z.persistentFrost) {
+            z.tick -= dt;
+            if (z.tick <= 0) {
+              z.tick = 0.5;
+              for (const e of state.enemies) {
+                if (e.hp > 0 && Math.hypot(e.wx - z.wx, e.wy - z.wy) <= z.radius + e.radius) {
+                  e.slowTimer = 1.2;
+                  e.slowAmt = 0.55;
+                  damageEnemy(e, z.dps * 0.5, { isMagic: true });
+                }
+              }
+            }
+          }
+        }
+
+        // Update Enemies
+        for (let i = state.enemies.length - 1; i >= 0; i--) {
+          const e = state.enemies[i];
+          if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
+
+          if (e.hitFlash > 0) e.hitFlash -= dt;
+          if (e.touchCd > 0) e.touchCd -= dt;
+          if (e.slowTimer > 0) e.slowTimer -= dt;
+          if (e.freezeTimer > 0) e.freezeTimer -= dt;
+
+          if (e.burnTimer > 0) {
+            e.burnTimer -= dt;
+            e.burnTick += dt;
+            if (e.burnTick >= 0.5) {
+              e.burnTick = 0;
+              damageEnemy(e, e.burnDps * 0.5, { isMagic: true, noCrit: true });
+              if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
+            }
+          }
+
+          const dx = p.wx - e.wx;
+          const dy = p.wy - e.wy;
+          const dist = Math.hypot(dx, dy) || 1;
+
+          // Despawn very far normal enemies & recycle near player
+          if (!e.isBoss && dist > 1250) {
+            state.enemies.splice(i, 1);
+            continue;
+          }
+
+          if (e.freezeTimer <= 0) {
+            let moveMult = e.slowTimer > 0 ? (1 - e.slowAmt) : 1;
+            const stopDist = e.ranged ? 220 : 0;
+            if (dist > stopDist) {
+              e.wx += (dx / dist) * e.speed * moveMult * dt;
+              e.wy += (dy / dist) * e.speed * moveMult * dt;
+            }
+
+            // Ranged / Boss firing
+            if (e.ranged || e.isBoss) {
+              e.shootCd -= dt;
+              if (e.shootCd <= 0 && dist < 440) {
+                e.shootCd = e.type === 'boss' ? 1.8 : 2.5;
+                const a = Math.atan2(dy, dx);
+                const shots = e.type === 'boss' ? 5 : e.isElite ? 3 : 1;
+                for (let s = 0; s < shots; s++) {
+                  const sa = a + (s - (shots - 1) / 2) * 0.28;
+                  state.enemyBullets.push({
+                    wx: e.wx, wy: e.wy,
+                    vx: Math.cos(sa) * 165, vy: Math.sin(sa) * 165,
+                    radius: e.isBoss ? 7 : 5.5, dmg: e.mAtk || e.pAtk, life: 3.0,
+                    color: e.isBoss ? '#fb7185' : '#d8b4fe'
+                  });
+                }
+              }
+            }
+          }
+
+          // Contact Damage (Physical ATK, forgiving player hurtbox = 12)
+          if (dist < e.radius + 12 && e.touchCd <= 0) {
+            damagePlayer(e.pAtk, 'physical');
+            e.touchCd = 0.55;
+          }
+        }
+
+        // Light enemy separation to prevent exact stacking
+        const eLen = state.enemies.length;
+        for (let i = 0; i < eLen; i++) {
+          const a = state.enemies[i];
+          for (let j = i + 1; j < Math.min(eLen, i + 10); j++) {
+            const b = state.enemies[j];
+            const dx = b.wx - a.wx, dy = b.wy - a.wy;
+            const d = Math.hypot(dx, dy);
+            const minD = (a.radius + b.radius) * 0.85;
+            if (d > 0.1 && d < minD) {
+              const push = (minD - d) * 0.35;
+              const nx = dx / d, ny = dy / d;
+              a.wx -= nx * push; a.wy -= ny * push;
+              b.wx += nx * push; b.wy += ny * push;
+            }
+          }
+        }
+
+        // Update XP/Gold Gems
+        for (let i = state.gems.length - 1; i >= 0; i--) {
+          const g = state.gems[i];
+          const dx = p.wx - g.wx, dy = p.wy - g.wy;
+          const d = Math.hypot(dx, dy);
+          if (d < st.pickupRadius) {
+            const spd = 460;
+            g.wx += (dx / (d || 1)) * spd * dt;
+            g.wy += (dy / (d || 1)) * spd * dt;
+          }
+          if (d < 22) {
+            p.gold += g.gold;
+            gainXp(g.xp);
+            AudioFX.xp();
+            state.gems.splice(i, 1);
+          }
+        }
+
+        // Update Chests (Magnet card automatically pulls chests from afar!)
+        for (let i = state.chests.length - 1; i >= 0; i--) {
+          const c = state.chests[i];
+          c.bob += dt * 4;
+          const dx = p.wx - c.wx;
+          const dy = p.wy - c.wy;
+          const d = Math.hypot(dx, dy);
+          if (d < st.chestMagnetRadius && d > 1) {
+            const pullSpd = p.mods.magnetChest > 0 ? 340 : 180;
+            c.wx += (dx / d) * pullSpd * dt;
+            c.wy += (dy / d) * pullSpd * dt;
+          }
+          if (d < 40) {
+            state.chests.splice(i, 1);
+            p.chestsOpened += 1;
+            const openedModal = openChestModal(c.minRarity, false, true);
+            if (openedModal) return;
+          }
+        }
+
+        // Update VFX
+        for (let i = state.slashes.length - 1; i >= 0; i--) {
+          state.slashes[i].life -= dt;
+          if (state.slashes[i].life <= 0) state.slashes.splice(i, 1);
+        }
+        for (let i = state.lightnings.length - 1; i >= 0; i--) {
+          state.lightnings[i].life -= dt;
+          if (state.lightnings[i].life <= 0) state.lightnings.splice(i, 1);
+        }
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const pt = state.particles[i];
+          pt.life -= dt;
+          pt.wx += pt.vx * dt;
+          pt.wy += pt.vy * dt;
+          pt.vx *= 0.94; pt.vy *= 0.94;
+          if (pt.life <= 0) state.particles.splice(i, 1);
+        }
+        for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+          const ft = state.floatTexts[i];
+          ft.life -= dt;
+          ft.wy += ft.vy * dt;
+          if (ft.life <= 0) state.floatTexts.splice(i, 1);
+        }
+
+        // Trigger queued 100-kill Draft Modal safely!
+        if (state.draftQueue > 0 && !activeModal) {
+          state.draftQueue -= 1;
+          openDraftModal();
+        }
+      }
+
+      // ============================================================
+      // 8. CANVAS RENDERER (Player Locked at Exact Center!)
+      // ============================================================
+      function render() {
+        ctx.fillStyle = '#0b101b';
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        if (!state) return;
+        const p = state.player;
+        const cx = viewW * 0.5;
+        const cy = viewH * 0.5;
+        const shakeX = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+        const shakeY = state.shake > 0 ? (Math.random() - 0.5) * state.shake : 0;
+
+        // World -> Screen transform (Player always centered!)
+        const sx = (wx) => cx + (wx - p.wx) + shakeX;
+        const sy = (wy) => cy + (wy - p.wy) + shakeY;
+
+        // 1. Tactical World Grid (makes movement silky-clear)
+        const grid = 64;
+        const offX = ((-p.wx % grid) + grid) % grid;
+        const offY = ((-p.wy % grid) + grid) % grid;
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.28)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = offX; x < viewW; x += grid) {
+          ctx.moveTo(x, 0); ctx.lineTo(x, viewH);
+        }
+        for (let y = offY; y < viewH; y += grid) {
+          ctx.moveTo(0, y); ctx.lineTo(viewW, y);
+        }
+        ctx.stroke();
+
+        // Subtle Rune Circles every 384px in world space
+        const tile = 384;
+        const minTX = Math.floor((p.wx - cx - 100) / tile);
+        const maxTX = Math.floor((p.wx + cx + 100) / tile);
+        const minTY = Math.floor((p.wy - cy - 100) / tile);
+        const maxTY = Math.floor((p.wy + cy + 100) / tile);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+        ctx.lineWidth = 2;
+        for (let tx = minTX; tx <= maxTX; tx++) {
+          for (let ty = minTY; ty <= maxTY; ty++) {
+            const rx = sx(tx * tile);
+            const ry = sy(ty * tile);
+            ctx.beginPath();
+            ctx.arc(rx, ry, 42, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        // 2. Persistent & Burst Zones
+        for (const z of state.zones) {
+          const x = sx(z.wx), y = sy(z.wy);
+          const alpha = Math.min(1, z.life / z.maxLife);
+          ctx.save();
+          ctx.globalAlpha = z.persistentFrost ? 0.22 : alpha * 0.35;
+          if (!z.ringOnly) {
+            ctx.fillStyle = z.color;
+            ctx.beginPath();
+            ctx.arc(x, y, z.radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = z.persistentFrost ? 0.65 : alpha * 0.9;
+          ctx.strokeStyle = z.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(x, y, z.radius * (z.ringOnly ? (1.2 - alpha * 0.4) : 1), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 3. Gems (XP / Gold)
+        for (const g of state.gems) {
+          const x = sx(g.wx), y = sy(g.wy);
+          if (x < -20 || x > viewW + 20 || y < -20 || y > viewH + 20) continue;
+          ctx.fillStyle = g.big ? '#fbbf24' : '#34d399';
+          ctx.beginPath();
+          const r = g.big ? 6 : 4;
+          ctx.moveTo(x, y - r);
+          ctx.lineTo(x + r, y);
+          ctx.lineTo(x, y + r);
+          ctx.lineTo(x - r, y);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 4. Treasure Chests + Off-Screen Pointer
+        for (const c of state.chests) {
+          const x = sx(c.wx), y = sy(c.wy);
+          const onScreen = x > 24 && x < viewW - 24 && y > 24 && y < viewH - 24;
+          if (onScreen) {
+            const by = y + Math.sin(c.bob) * 4;
+            ctx.save();
+            ctx.shadowColor = c.glow;
+            ctx.shadowBlur = 16;
+            ctx.fillStyle = '#92400e';
+            ctx.strokeStyle = c.glow;
+            ctx.lineWidth = 2.5;
+            ctx.fillRect(x - 14, by - 11, 28, 22);
+            ctx.strokeRect(x - 14, by - 11, 28, 22);
+            ctx.fillStyle = c.glow;
+            ctx.fillRect(x - 14, by - 2, 28, 4);
+            ctx.fillRect(x - 3, by - 4, 6, 8);
+            ctx.restore();
+          } else {
+            // Edge directional indicator so player never loses a dropped chest
+            const a = Math.atan2(c.wy - p.wy, c.wx - p.wx);
+            const px = Math.max(36, Math.min(viewW - 36, cx + Math.cos(a) * (viewW * 0.44)));
+            const py = Math.max(96, Math.min(viewH - 110, cy + Math.sin(a) * (viewH * 0.42)));
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.fillStyle = c.glow;
+            ctx.beginPath();
+            ctx.arc(0, 0, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🎁', 0, 1);
+            ctx.restore();
+          }
+        }
+
+        // 5. Enemies
+        for (const e of state.enemies) {
+          const x = sx(e.wx), y = sy(e.wy);
+          if (x < -60 || x > viewW + 60 || y < -60 || y > viewH + 60) continue;
+
+          ctx.save();
+          ctx.translate(x, y);
+
+          const fill = e.hitFlash > 0 ? '#ffffff' : e.freezeTimer > 0 ? '#7dd3fc' : e.color;
+          ctx.fillStyle = fill;
+          ctx.strokeStyle = e.burnTimer > 0 ? '#fb923c' : e.stroke;
+          ctx.lineWidth = e.isBoss ? 3.5 : 2;
+
+          ctx.beginPath();
+          if (e.shape === 'triangle') {
+            const a = Math.atan2(p.wy - e.wy, p.wx - e.wx);
+            ctx.rotate(a);
+            ctx.moveTo(e.radius + 3, 0);
+            ctx.lineTo(-e.radius, -e.radius * 0.85);
+            ctx.lineTo(-e.radius * 0.6, 0);
+            ctx.lineTo(-e.radius, e.radius * 0.85);
+            ctx.closePath();
+          } else if (e.shape === 'hex' || e.shape === 'boss') {
+            const sides = e.shape === 'boss' ? 8 : 6;
+            for (let k = 0; k < sides; k++) {
+              const a = (k * Math.PI * 2) / sides;
+              const px = Math.cos(a) * e.radius;
+              const py = Math.sin(a) * e.radius;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+          } else if (e.shape === 'diamond') {
+            ctx.moveTo(0, -e.radius);
+            ctx.lineTo(e.radius, 0);
+            ctx.lineTo(0, e.radius);
+            ctx.lineTo(-e.radius, 0);
+            ctx.closePath();
+          } else {
+            ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
+          }
+          ctx.fill();
+          ctx.stroke();
+
+          // Eyes for readability & personality
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(-e.radius * 0.28, -e.radius * 0.15, Math.max(2, e.radius * 0.14), 0, Math.PI * 2);
+          ctx.arc(e.radius * 0.28, -e.radius * 0.15, Math.max(2, e.radius * 0.14), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Mini HP Bar for damaged / elite enemies
+          if (e.hp < e.maxHp || e.isBoss || e.armored) {
+            const bw = Math.max(24, e.radius * 2);
+            const bh = 4;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.fillRect(x - bw / 2, y - e.radius - 10, bw, bh);
+            ctx.fillStyle = e.isBoss ? '#f43f5e' : '#ef4444';
+            ctx.fillRect(x - bw / 2, y - e.radius - 10, bw * Math.max(0, e.hp / e.maxHp), bh);
+          }
+        }
+
+        // 6. Melee Slashes
+        for (const sl of state.slashes) {
+          const x = sx(sl.wx), y = sy(sl.wy);
+          const alpha = sl.life / sl.maxLife;
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.72;
+          ctx.strokeStyle = sl.color;
+          ctx.lineWidth = 18 * alpha;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(x, y, sl.reach * 0.84, sl.angle - sl.arc * 0.5, sl.angle + sl.arc * 0.5);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 7. Chain Lightnings
+        for (const ln of state.lightnings) {
+          ctx.save();
+          ctx.strokeStyle = '#7dd3fc';
+          ctx.lineWidth = 3;
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          const x1 = sx(ln.x1), y1 = sy(ln.y1), x2 = sx(ln.x2), y2 = sy(ln.y2);
+          ctx.moveTo(x1, y1);
+          ctx.lineTo((x1 + x2) / 2 + (Math.random() - 0.5) * 18, (y1 + y2) / 2 + (Math.random() - 0.5) * 18);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 8. Projectiles & Enemy Bullets
+        for (const pr of state.projectiles) {
+          const x = sx(pr.wx), y = sy(pr.wy);
+          ctx.save();
+          ctx.fillStyle = pr.color;
+          ctx.shadowColor = pr.color;
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(x, y, pr.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const b of state.enemyBullets) {
+          const x = sx(b.wx), y = sy(b.wy);
+          ctx.save();
+          ctx.fillStyle = b.color;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(x, y, b.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 9. Orbital Blades
+        if (p.mods.orbitalBlades > 0) {
+          const count = p.mods.orbitalBlades + 1;
+          const orbR = 72;
+          for (let i = 0; i < count; i++) {
+            const a = p.orbitAngle + (i * Math.PI * 2) / count;
+            const bx = cx + Math.cos(a) * orbR + shakeX;
+            const by = cy + Math.sin(a) * orbR + shakeY;
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.rotate(a + Math.PI / 2);
+            ctx.fillStyle = '#38bdf8';
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(0, -11); ctx.lineTo(6, 8); ctx.lineTo(-6, 8); ctx.closePath();
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // 10. Hero Character (ALWAYS AT CENTER!)
+        const px = cx + shakeX, py = cy + shakeY;
+        ctx.save();
+        ctx.translate(px, py);
+
+        // Magnet aura when 星能磁場 is active
+        if (p.mods.magnetChest > 0) {
+          const st = getStats();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([8, 8]);
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.min(340, st.pickupRadius), 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Overdrive aura
+        if (p.overdriveTimer > 0) {
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 26 + Math.sin(state.elapsed * 18) * 3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Shield ring
+        if (p.shield > 0) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 23, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Aim direction indicator
+        const styleColor = ATTACK_STYLES[p.style].color;
+        ctx.save();
+        ctx.rotate(p.aimAngle);
+        ctx.fillStyle = styleColor;
+        ctx.beginPath();
+        ctx.moveTo(24, 0);
+        ctx.lineTo(15, -6);
+        ctx.lineTo(15, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Hero body
+        ctx.fillStyle = p.invuln > 0 && Math.floor(state.elapsed * 20) % 2 === 0 ? '#fca5a5' : '#f8fafc';
+        ctx.strokeStyle = styleColor;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Hero core emblem
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ATTACK_STYLES[p.style].icon, 0, 1);
+        ctx.restore();
+
+        // 11. Particles & Floating Damage Numbers
+        for (const pt of state.particles) {
+          const x = sx(pt.wx), y = sy(pt.wy);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(x, y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const ft of state.floatTexts) {
+          const x = sx(ft.wx), y = sy(ft.wy);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.font = `800 ${ft.size}px ${getComputedStyle(document.body).fontFamily}`;
+          ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+          ctx.lineWidth = 3;
+          ctx.strokeText(ft.text, x, y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, x, y);
+          ctx.restore();
+        }
+
+        // 12. Mobile Virtual Joystick Visual
+        if (joy.active) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(248, 250, 252, 0.38)';
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(joy.sx, joy.sy, 52, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.8)';
+          ctx.beginPath();
+          ctx.arc(joy.cx, joy.cy, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // ============================================================
+      // 9. HUD & MODAL CONTROLLERS
+      // ============================================================
+      const $ = (id) => document.getElementById(id);
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function showToast(msg) {
+        const area = $('toast-area');
+        const el = document.createElement('div');
+        el.className = 'toast-msg';
+        el.textContent = msg;
+        area.appendChild(el);
+        while (area.children.length > 3) area.removeChild(area.firstChild);
+        setTimeout(() => { el.remove(); }, 3400);
+      }
+
+      function updateHUD() {
+        if (!state) return;
+        const p = state.player;
+        const st = getStats();
+
+        $('hud-level').innerHTML = `Lv.${p.level}<span class="hero-title-suffix"> 星界獵手</span>`;
+        $('hud-gold').textContent = `💰 ${p.gold}`;
+
+        const hpPct = Math.max(0, Math.min(100, (p.hp / st.maxHp) * 100));
+        $('bar-hp').style.width = `${hpPct}%`;
+        $('bar-shield').style.width = p.shield > 0 ? `${Math.min(100, (p.shield / st.maxHp) * 100)}%` : '0%';
+        $('txt-hp').textContent = p.shield > 0
+          ? `${Math.ceil(p.hp)} (+${Math.ceil(p.shield)}) / ${st.maxHp}`
+          : `${Math.ceil(p.hp)} / ${st.maxHp}`;
+
+        const mpPct = Math.max(0, Math.min(100, (p.mp / st.maxMp) * 100));
+        $('bar-mp').style.width = `${mpPct}%`;
+        $('txt-mp').textContent = `${Math.floor(p.mp)} / ${st.maxMp}`;
+
+        $('bar-xp').style.width = `${Math.min(100, (p.xp / p.xpNext) * 100)}%`;
+
+        $('hud-time').textContent = formatTime(state.elapsed);
+        $('hud-kills').textContent = p.kills;
+        $('hud-scale').textContent = `怪血 ×${getMonsterHpMultiplier().toFixed(2)}`;
+        const diffDef = DIFFICULTIES[state.difficulty] || DIFFICULTIES.normal;
+        const diffEl = $('hud-diff');
+        diffEl.textContent = diffDef.label;
+        diffEl.className = `diff-badge ${diffDef.id}`;
+
+        const step = Math.max(1, p.draftStepKills || 100);
+        const curProg = state.draftQueue > 0 ? step : Math.min(step, Math.max(0, p.kills - p.draftBaseKills));
+        $('bar-kill100').style.width = `${Math.min(100, (curProg / step) * 100)}%`;
+        $('txt-kill100').textContent = `${curProg} / ${step}`;
+
+        $('st-atk').textContent = st.atk;
+        $('st-mag').textContent = st.mag;
+        $('st-agi').textContent = st.agi;
+        $('st-def').textContent = st.def;
+        $('st-chests').textContent = p.chestsOpened;
+
+        // Boss bar
+        const boss = state.enemies.find(e => e.isBoss && e.hp > 0);
+        document.body.classList.toggle('has-boss', Boolean(boss));
+        if (boss) {
+          $('boss-bar-container').classList.add('active');
+          $('boss-name').textContent = `👑 ${boss.name}`;
+          $('boss-hp-txt').textContent = `${Math.ceil(boss.hp)} / ${boss.maxHp}`;
+          $('boss-hp-fill').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+        } else {
+          $('boss-bar-container').classList.remove('active');
+        }
+
+        // Skills CD & MP indicator + Auto-cast badge
+        for (const [id, def] of Object.entries(SKILLS_DEF)) {
+          const btn = document.querySelector(`[data-skill="${id}"]`);
+          const cdEl = $(`cd-${id}`);
+          const autoEl = $(`auto-${id}`);
+          const rem = p.skills[id];
+          if (rem > 0) {
+            cdEl.classList.remove('hidden');
+            cdEl.textContent = `${rem.toFixed(1)}s`;
+          } else {
+            cdEl.classList.add('hidden');
+          }
+          if (autoEl) {
+            autoEl.textContent = p.autoSkill ? '自動' : '手動';
+            autoEl.classList.toggle('off', !p.autoSkill);
+          }
+          btn.classList.toggle('no-mp', p.mp < def.mp);
+        }
+      }
+
+      function selectDifficulty(diffId) {
+        if (!DIFFICULTIES[diffId]) return;
+        selectedDifficulty = diffId;
+        saveData.lastDifficulty = diffId;
+        persistSave();
+        document.querySelectorAll('[data-pick-diff]').forEach(b => {
+          b.classList.toggle('selected', b.dataset.pickDiff === diffId);
+        });
+      }
+
+      function selectStartStyle(styleId) {
+        selectedStartStyle = styleId;
+        document.querySelectorAll('[data-pick-style]').forEach(b => {
+          const on = b.dataset.pickStyle === styleId;
+          b.classList.toggle('selected', on);
+          b.classList.toggle('kb-selected', on);
+        });
+      }
+
+      function syncAutoModeButton() {
+        if (!state) return;
+        const p = state.player;
+        const btn = $('btn-aim-mode');
+        const txt = $('txt-aim-mode');
+        const ico = btn.querySelector('.btn-ico');
+        if (p.autoAim && p.autoSkill) {
+          btn.classList.add('active-toggle');
+          ico.textContent = '🤖';
+          txt.textContent = '全自動';
+        } else if (p.autoAim) {
+          btn.classList.add('active-toggle');
+          ico.textContent = '🎯';
+          txt.textContent = '僅自攻';
+        } else {
+          btn.classList.remove('active-toggle');
+          ico.textContent = '🖱️';
+          txt.textContent = '手動中';
+        }
+      }
+
+      function setAttackStyle(styleId) {
+        if (!state) return;
+        state.player.style = styleId;
+        document.querySelectorAll('.style-btn').forEach(b => {
+          b.classList.toggle('selected', b.dataset.style === styleId);
+        });
+        showToast(`${ATTACK_STYLES[styleId].icon} 切換武器：${ATTACK_STYLES[styleId].name}`);
+      }
+
+      function toggleAimMode() {
+        if (!state) return;
+        const p = state.player;
+        if (p.autoAim && p.autoSkill) {
+          p.autoSkill = false;
+          showToast('🎯 已切換：自動攻擊＋手動放技（按 F 可開關自動放技）');
+        } else if (p.autoAim && !p.autoSkill) {
+          p.autoAim = false;
+          showToast('🖱️ 已切換：全手動模式（滑鼠指向＋按住攻擊）');
+        } else {
+          p.autoAim = true;
+          p.autoSkill = true;
+          showToast('🤖 已開啟：全自動攻擊＋自動施放強化技能！');
+        }
+        syncAutoModeButton();
+      }
+
+      function toggleAutoSkill() {
+        if (!state) return;
+        state.player.autoSkill = !state.player.autoSkill;
+        syncAutoModeButton();
+        showToast(state.player.autoSkill ? '⚡ 自動施放強化技能：已開啟' : '⚡ 自動施放強化技能：已關閉（手動 Q/E/R）');
+        if (activeModal === 'sheet') renderSheetModal();
+      }
+
+      function toggleAutoSalvage() {
+        if (!state) return;
+        state.player.autoSalvageLowTier = !state.player.autoSalvageLowTier;
+        showToast(state.player.autoSalvageLowTier
+          ? '♻️ 裝備自動篩選：開啟（低於身上 2 階以上自動分解）'
+          : '♻️ 裝備自動篩選：關閉（所有寶箱皆彈窗確認）');
+        if (activeModal === 'sheet') renderSheetModal();
+      }
+
+      function toggleSound() {
+        saveData.soundOn = !saveData.soundOn;
+        persistSave();
+        $('ico-sound').textContent = saveData.soundOn ? '🔊' : '🔇';
+        if (saveData.soundOn) AudioFX.unlock();
+      }
+
+      function showModal(name) {
+        activeModal = name;
+        if (name) {
+          // Clear held movement keys so opening a modal never leaves movement stuck
+          for (const k of Object.keys(keys)) keys[k] = false;
+        }
+        const map = {
+          start: 'modal-start',
+          draft: 'modal-draft',
+          chest: 'modal-chest',
+          sheet: 'modal-sheet',
+          altar: 'modal-altar',
+          leaderboard: 'modal-leaderboard',
+          pause: 'modal-pause',
+          gameover: 'modal-gameover'
+        };
+        for (const [k, id] of Object.entries(map)) {
+          $(id).classList.toggle('hidden', k !== name);
+        }
+      }
+
+      function closeAllModalsAndResume() {
+        showModal(null);
+        if (state && state.draftQueue > 0) {
+          state.draftQueue -= 1;
+          openDraftModal();
+        }
+      }
+
+      // ---- 100-Kill 3-Pick Card Draft ----
+      function rollThreeCards() {
+        const p = state.player;
+        const eligible = CARD_POOL.filter(c => (p.cards[c.id] || 0) < c.maxLv);
+        const picks = [];
+        const poolCopy = [...eligible];
+
+        while (picks.length < 3 && poolCopy.length > 0) {
+          const weights = poolCopy.map(c => RARITIES[c.rarity].weight);
+          const sum = weights.reduce((a, b) => a + b, 0);
+          let r = Math.random() * sum;
+          let chosenIdx = 0;
+          for (let i = 0; i < poolCopy.length; i++) {
+            r -= weights[i];
+            if (r <= 0) { chosenIdx = i; break; }
+          }
+          picks.push(poolCopy.splice(chosenIdx, 1)[0]);
+        }
+        return picks;
+      }
+
+      function openDraftModal() {
+        const p = state.player;
+        p.draftCount += 1;
+        p.rerollsLeft = 1;
+        draftFocusIdx = 0;
+        AudioFX.draft();
+        $('draft-title').textContent = `三選一強化卡牌（第 ${p.draftCount} 次・累計 ${p.kills} 殺）`;
+        renderDraftCards();
+        showModal('draft');
+      }
+
+      function updateDraftKeyboardFocus() {
+        const btns = $('draft-cards-container').querySelectorAll('.draft-card');
+        btns.forEach((btn, idx) => {
+          const active = idx === draftFocusIdx;
+          btn.classList.toggle('kb-selected', active);
+          const hint = btn.querySelector('.kb-enter-hint');
+          if (hint) hint.classList.toggle('hidden', !active);
+        });
+      }
+
+      function renderDraftCards() {
+        const p = state.player;
+        currentDraftChoices = rollThreeCards();
+        draftFocusIdx = 0;
+        const container = $('draft-cards-container');
+        container.innerHTML = '';
+
+        const rerollBtn = $('btn-reroll-cards');
+        if (p.rerollsLeft > 0) {
+          rerollBtn.disabled = false;
+          rerollBtn.textContent = `🎲 免費重抽 (${p.rerollsLeft}) [R]`;
+        } else {
+          const cost = 35;
+          rerollBtn.disabled = p.gold < cost;
+          rerollBtn.textContent = `🎲 花費 ${cost} 金幣重抽 [R]`;
+        }
+
+        currentDraftChoices.forEach((card, idx) => {
+          const curLv = p.cards[card.id] || 0;
+          const nextLv = curLv + 1;
+          const rar = RARITIES[card.rarity];
+          const btn = document.createElement('button');
+          btn.className = `draft-card rarity-${card.rarity}${idx === 0 ? ' kb-selected' : ''}`;
+          btn.innerHTML = `
+            <div class="draft-card-top">
+              <span class="rarity-pill ${card.rarity}">${rar.label}</span>
+              <span class="draft-card-cat">[${idx + 1}] ${card.category}</span>
+            </div>
+            <div class="draft-card-head-inline">
+              <div class="draft-card-icon">${card.icon}</div>
+              <div class="draft-card-name">${card.name}</div>
+            </div>
+            <div class="draft-card-desc">${card.desc(nextLv)}</div>
+            <div class="draft-card-foot">
+              <span>${curLv === 0 ? '✨ 全新能力' : `Lv.${curLv} → Lv.${nextLv}`}</span>
+              <span class="kb-pill kb-enter-hint${idx === 0 ? '' : ' hidden'}">↵ Enter 確定</span>
+              <span>上限 Lv.${card.maxLv}</span>
+            </div>
+          `;
+          btn.addEventListener('mouseenter', () => {
+            draftFocusIdx = idx;
+            updateDraftKeyboardFocus();
+          });
+          btn.addEventListener('click', () => pickDraftCard(card));
+          container.appendChild(btn);
+        });
+      }
+
+      function pickDraftCard(card) {
+        const p = state.player;
+        p.cards[card.id] = (p.cards[card.id] || 0) + 1;
+        card.apply(p);
+        AudioFX.levelUp();
+        showToast(`🃏 已獲得卡牌：${card.icon} ${card.name} (Lv.${p.cards[card.id]})`);
+        closeAllModalsAndResume();
+      }
+
+      function rollChestStardust(rarityId) {
+        const diff = DIFFICULTIES[state.difficulty] || DIFFICULTIES.normal;
+        const baseRanges = {
+          common: [5, 8],
+          rare: [10, 15],
+          epic: [18, 26],
+          legendary: [32, 46]
+        };
+        const [lo, hi] = baseRanges[rarityId] || baseRanges.common;
+        let dust = Math.round((lo + Math.random() * (hi - lo)) * diff.dustMult);
+        const isSurge = Math.random() < 0.20;
+        if (isSurge) dust = Math.round(dust * 2);
+        return { dust: Math.max(3, dust), isSurge };
+      }
+
+      function grantChestStardust(rarityId) {
+        const { dust, isSurge } = rollChestStardust(rarityId);
+        saveData.dust += dust;
+        state.player.chestDustEarned += dust;
+        persistSave();
+        refreshStartRecords();
+        return { dust, isSurge };
+      }
+
+      function salvageEquipment(item, isAuto = false, currentEquipped = null, chestDustInfo = null) {
+        const p = state.player;
+        const rar = RARITIES[item.rarity];
+        const gold = Math.round(25 * rar.mult);
+        const st = getStats();
+        p.gold += gold;
+        p.hp = Math.min(st.maxHp, p.hp + st.maxHp * 0.2);
+        p.mp = Math.min(st.maxMp, p.mp + st.maxMp * 0.2);
+        if (isAuto) {
+          p.autoSalvaged += 1;
+          const curRar = currentEquipped ? RARITIES[currentEquipped.rarity].label : '';
+          const diff = currentEquipped ? (RARITIES[currentEquipped.rarity].rank - rar.rank) : 2;
+          const dustTag = chestDustInfo ? `｜✨+${chestDustInfo.dust}星塵已存檔` : '';
+          AudioFX.xp();
+          addFloatText(p.wx, p.wy - 34, chestDustInfo ? `♻️ +${gold}G ✨+${chestDustInfo.dust}星塵` : `♻️ 自動分解 +${gold}G`, '#fde047', 15);
+          showToast(`♻️ 自動分解：[${rar.label}] ${item.name}（低於 [${curRar}] ${diff} 階）→ +${gold} 金幣${dustTag}`);
+        } else {
+          showToast(`♻️ 已分解裝備：+${gold} 金幣、回復 20% 血魔`);
+        }
+      }
+
+      function updateChestKeyboardFocus() {
+        const btnSalvage = $('btn-salvage-item');
+        const btnEquip = $('btn-equip-item');
+        btnSalvage.classList.toggle('kb-selected', chestFocusIdx === 0);
+        btnEquip.classList.toggle('kb-selected', chestFocusIdx === 1);
+      }
+
+      // ---- Probabilistic Chest Modal (with Auto-Filter >= 2 tiers below + Auto-Saved Stardust) ----
+      function openChestModal(minRarity, forceShow = false, fromBattle = true) {
+        const rolled = rollEquipment(minRarity);
+        const current = state.player.equip[rolled.slot];
+
+        // Battlefield chests also grant Stardust and auto-save immediately to localStorage
+        const dustInfo = fromBattle ? grantChestStardust(rolled.rarity) : null;
+
+        // Auto-salvage if enabled and rolled item is >= 2 rarity tiers below currently equipped item
+        if (!forceShow && state.player.autoSalvageLowTier && current) {
+          const tierDiff = RARITIES[current.rarity].rank - RARITIES[rolled.rarity].rank;
+          if (tierDiff >= 2) {
+            salvageEquipment(rolled, true, current, dustInfo);
+            return false; // Did not open modal, combat continues smoothly!
+          }
+        }
+
+        AudioFX.chest();
+        pendingChestItem = rolled;
+        const slotMeta = EQUIP_SLOTS[pendingChestItem.slot];
+        const rar = RARITIES[pendingChestItem.rarity];
+
+        const dustBanner = $('chest-dust-banner');
+        if (dustInfo) {
+          dustBanner.classList.remove('hidden');
+          $('chest-dust-text').textContent = dustInfo.isSurge
+            ? `🌟 星塵爆發！寶箱開出 +${dustInfo.dust} 星塵（已自動儲存）`
+            : `✨ 寶箱同時開出 +${dustInfo.dust} 星塵（已自動儲存）`;
+          $('chest-dust-total').textContent = `星塵總計 ${saveData.dust}`;
+        } else {
+          dustBanner.classList.add('hidden');
+        }
+
+        $('chest-title').textContent = `開出 [${rar.label}] ${pendingChestItem.name}`;
+        $('chest-subtitle').textContent = `部位：${slotMeta.icon} ${slotMeta.name} — 用 ← / → 選擇「分解／穿戴」，按 Enter 確定。`;
+
+        const grid = $('chest-compare-grid');
+        grid.innerHTML = '';
+
+        const allKeys = new Set([
+          ...Object.keys(pendingChestItem.stats),
+          ...(current ? Object.keys(current.stats) : [])
+        ]);
+
+        const buildItemBox = (item, isNew) => {
+          const box = document.createElement('div');
+          box.className = `item-box ${isNew ? 'new-item' : ''}`;
+          if (!item) {
+            box.innerHTML = `
+              <div style="font-size:12px; color:var(--text-muted); font-weight:700;">目前穿戴（${slotMeta.name}）</div>
+              <div style="font-size:15px; font-weight:800; color:var(--text-secondary);">尚未裝備任何物品</div>
+              <div style="font-size:12px; color:var(--text-muted);">直接穿戴即可獲得完整加成！</div>
+            `;
+            return box;
+          }
+          const ir = RARITIES[item.rarity];
+          box.style.borderColor = isNew ? ir.color : 'var(--border)';
+
+          let linesHtml = '';
+          for (const k of allKeys) {
+            const val = item.stats[k] || 0;
+            const curVal = current ? (current.stats[k] || 0) : 0;
+            const meta = STAT_META[k];
+            if (!meta) continue;
+            if (!isNew && val === 0) continue;
+
+            let deltaHtml = '';
+            if (isNew) {
+              const diff = val - curVal;
+              if (diff > 0.0001) deltaHtml = `<span class="delta-pos">▲ ${meta.fmt(diff)}</span>`;
+              else if (diff < -0.0001) deltaHtml = `<span class="delta-neg">▼ ${meta.fmt(Math.abs(diff)).replace('+', '-')}</span>`;
+              else deltaHtml = `<span class="delta-eq">＝</span>`;
+            }
+
+            linesHtml += `
+              <div class="stat-line tabular">
+                <span>${meta.label}</span>
+                <span><strong>${val > 0 ? meta.fmt(val) : '0'}</strong> ${deltaHtml}</span>
+              </div>
+            `;
+          }
+
+          box.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:12px; color:var(--text-muted); font-weight:700;">${isNew ? '🎁 寶箱新裝備' : '目前穿戴'}</span>
+              <span class="rarity-pill ${item.rarity}">${ir.label}</span>
+            </div>
+            <div style="font-size:16px; font-weight:800; color:${ir.color};">${slotMeta.icon} ${item.name}</div>
+            <div>${linesHtml}</div>
+          `;
+          return box;
+        };
+
+        grid.appendChild(buildItemBox(pendingChestItem, true));
+        grid.appendChild(buildItemBox(current, false));
+
+        const salvageGold = Math.round(25 * rar.mult);
+        $('btn-salvage-item').textContent = `♻️ [←] 分解 (+${salvageGold} 金幣、回 20% 血魔)`;
+        $('btn-equip-item').textContent = `✅ [→] 立即穿戴此裝備`;
+
+        // Smart default keyboard highlight: equip if slot empty or equal/higher rarity, else salvage
+        chestFocusIdx = (!current || rar.rank >= RARITIES[current.rarity].rank) ? 1 : 0;
+        updateChestKeyboardFocus();
+        showModal('chest');
+        return true;
+      }
+
+      // ---- Character Sheet / Bag / Battlefield Shop ----
+      function openSheetModal(tab = 'stats') {
+        if (!state || state.gameOver) return;
+        currentSheetTab = tab;
+        renderSheetModal();
+        showModal('sheet');
+      }
+
+      function renderSheetModal() {
+        const p = state.player;
+        const st = getStats();
+        const ownedCount = Object.values(p.cards).reduce((a, b) => a + b, 0);
+        $('owned-card-count').textContent = ownedCount;
+        $('sheet-gold-txt').textContent = p.gold;
+
+        document.querySelectorAll('[data-sheet-tab]').forEach(b => {
+          b.classList.toggle('active', b.dataset.sheetTab === currentSheetTab);
+        });
+        $('sheet-tab-stats').classList.toggle('hidden', currentSheetTab !== 'stats');
+        $('sheet-tab-cards').classList.toggle('hidden', currentSheetTab !== 'cards');
+        $('sheet-tab-shop').classList.toggle('hidden', currentSheetTab !== 'shop');
+
+        // Tab 1: Stats & Equipment
+        const diffDef = DIFFICULTIES[state.difficulty] || DIFFICULTIES.normal;
+        const statsEl = $('sheet-tab-stats');
+        statsEl.innerHTML = `
+          <div class="info-section tabular">
+            <h3>📊 角色完整屬性（Lv.${p.level}｜${diffDef.icon} ${diffDef.label}模式）</h3>
+            <div class="stat-line"><span>♥ 血量 HP / 回血</span><strong>${Math.ceil(p.hp)} / ${st.maxHp} (+${p.mods.hpRegen.toFixed(1)}/s)</strong></div>
+            <div class="stat-line"><span>✦ 魔力 MP / 回魔</span><strong>${Math.floor(p.mp)} / ${st.maxMp} (+${(p.mods.mpRegen + st.mag * 0.08).toFixed(1)}/s)</strong></div>
+            <div class="stat-line"><span>⚔️ 攻擊 ATK / 🔮 魔法 MAG</span><strong>${st.atk} / ${st.mag}</strong></div>
+            <div class="stat-line"><span>⚡ 敏捷 AGI（攻速 / 移速）</span><strong>${st.agi} (×${st.atkSpeedMult.toFixed(2)} / ${Math.round(st.moveSpeed)})</strong></div>
+            <div class="stat-line"><span>🛡️ 物防 DEF / 魔抗 MDEF</span><strong>${st.def} (${Math.round(st.defReduction * 100)}%) / ${st.mDef} (${Math.round(st.mDefReduction * 100)}%)</strong></div>
+            <div class="stat-line"><span>💥 暴擊率 / 暴擊倍率</span><strong>${Math.round(st.critChance * 100)}% / ×${st.critMult.toFixed(2)}</strong></div>
+            <div class="stat-line"><span>🎁 寶箱幸運 / 菁英增傷</span><strong>+${Math.round(st.luck * 100)}% / +${Math.round(st.bossDmg * 100)}%</strong></div>
+            <div class="stat-line"><span>🧲 磁吸範圍（寶物 / 寶箱）</span><strong>${Math.round(st.pickupRadius)}px / ${Math.round(st.chestMagnetRadius)}px</strong></div>
+            <div class="stat-line"><span>✨ 本局寶箱星塵 / 永久總星塵</span><strong style="color:#fbbf24;">+${p.chestDustEarned} / ${saveData.dust}</strong></div>
+            <div class="stat-line"><span>♻️ 已自動分解低階裝備</span><strong>${p.autoSalvaged} 件</strong></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <button class="secondary-btn" id="sheet-toggle-autoskill" style="flex:1 1 135px; font-size:12px; white-space:nowrap;">⚡ 自動放技：${p.autoSkill ? '開' : '關'} (F)</button>
+              <button class="secondary-btn" id="sheet-toggle-autosalvage" style="flex:1 1 160px; font-size:12px; white-space:nowrap;">♻️ 低2階自動分解：${p.autoSalvageLowTier ? '開' : '關'} (G)</button>
+            </div>
+          </div>
+          <div class="info-section">
+            <h3>🎒 目前穿戴裝備（4 部位）</h3>
+            ${Object.values(EQUIP_SLOTS).map(sl => {
+              const item = p.equip[sl.id];
+              if (!item) {
+                return `<div class="equip-slot-row"><span>${sl.icon} ${sl.name}</span><span style="color:var(--text-muted); font-size:12px;">尚未裝備</span></div>`;
+              }
+              const rar = RARITIES[item.rarity];
+              const statStr = Object.entries(item.stats)
+                .map(([k, v]) => `${STAT_META[k]?.label || k} ${STAT_META[k]?.fmt(v) || v}`)
+                .join('｜');
+              return `
+                <div class="equip-slot-row" style="border-color:${rar.color}66;">
+                  <div>
+                    <div style="font-size:13px; font-weight:800; color:${rar.color};">${sl.icon} [${rar.label}] ${item.name}</div>
+                    <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">${statStr}</div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+
+        // Tab 2: Owned Cards
+        const cardsEl = $('sheet-tab-cards');
+        const entries = Object.entries(p.cards);
+        if (entries.length === 0) {
+          cardsEl.innerHTML = `<div class="info-section" style="color:var(--text-secondary); font-size:13px;">尚未抽取卡牌。清除滿 <strong>100 隻怪物</strong> 即可觸發第一次三選一卡牌！</div>`;
+        } else {
+          cardsEl.innerHTML = `
+            <div class="info-section">
+              <h3>🃏 本局已構築卡牌流派</h3>
+              <div class="cards-owned-list">
+                ${entries.map(([id, lv]) => {
+                  const def = CARD_POOL.find(c => c.id === id);
+                  if (!def) return '';
+                  const rar = RARITIES[def.rarity];
+                  return `<span class="owned-card-chip" style="border-color:${rar.color}; color:${rar.color};">${def.icon} ${def.name} Lv.${lv}</span>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        // Tab 3: Battlefield Supply Shop (Gold Sink!)
+        const shopEl = $('sheet-tab-shop');
+        const healCost = 35;
+        const chestCost = 75 + state.shopUpgrades * 20;
+        const trainCost = 45 + state.shopUpgrades * 15;
+        shopEl.innerHTML = `
+          <div class="shop-grid">
+            <div class="shop-item">
+              <div class="shop-head"><span>🧪 生命魔力藥劑</span><span class="gold-chip">💰 ${healCost}</span></div>
+              <div class="shop-desc">立即回復 50% 最大血量與 60% 最大魔力，危急時保命必備。</div>
+              <button class="secondary-btn" id="buy-potion" ${p.gold < healCost ? 'disabled' : ''}>購買並使用</button>
+            </div>
+            <div class="shop-item">
+              <div class="shop-head"><span>🎁 神秘機率寶箱</span><span class="gold-chip">💰 ${chestCost}</span></div>
+              <div class="shop-desc">立即開啟 1 個保底「稀有」以上的裝備寶箱，快速成型配裝！</div>
+              <button class="secondary-btn" id="buy-chest" ${p.gold < chestCost ? 'disabled' : ''}>立即購買開箱</button>
+            </div>
+            <div class="shop-item">
+              <div class="shop-head"><span>⚔️ 戰地鍛造訓練</span><span class="gold-chip">💰 ${trainCost}</span></div>
+              <div class="shop-desc">本局永久提升：攻擊 +4、魔法 +4、敏捷 +2、防禦 +2。</div>
+              <button class="secondary-btn" id="buy-train" ${p.gold < trainCost ? 'disabled' : ''}>進行強化</button>
+            </div>
+          </div>
+        `;
+
+        const bp = $('buy-potion');
+        const tsAutoSkill = $('sheet-toggle-autoskill');
+        if (tsAutoSkill) tsAutoSkill.onclick = toggleAutoSkill;
+        const tsAutoSalvage = $('sheet-toggle-autosalvage');
+        if (tsAutoSalvage) tsAutoSalvage.onclick = toggleAutoSalvage;
+        if (bp) bp.onclick = () => {
+          if (p.gold < healCost) return;
+          p.gold -= healCost;
+          p.hp = Math.min(st.maxHp, p.hp + st.maxHp * 0.5);
+          p.mp = Math.min(st.maxMp, p.mp + st.maxMp * 0.6);
+          AudioFX.levelUp();
+          showToast('🧪 血量與魔力已大幅回復！');
+          renderSheetModal();
+        };
+
+        const bc = $('buy-chest');
+        if (bc) bc.onclick = () => {
+          if (p.gold < chestCost) return;
+          p.gold -= chestCost;
+          state.shopUpgrades += 1;
+          p.chestsOpened += 1;
+          if (!openChestModal('rare', false, false)) {
+            renderSheetModal();
+          }
+        };
+
+        const bt = $('buy-train');
+        if (bt) bt.onclick = () => {
+          if (p.gold < trainCost) return;
+          p.gold -= trainCost;
+          state.shopUpgrades += 1;
+          p.bonus.atk += 4; p.bonus.mag += 4; p.bonus.agi += 2; p.bonus.def += 2;
+          AudioFX.levelUp();
+          showToast('⚔️ 戰地鍛造完成！全能力提升！');
+          renderSheetModal();
+        };
+      }
+
+      // ---- Meta Altar Modal ----
+      function renderAltarModal() {
+        $('altar-dust-txt').textContent = `✨ 星塵：${saveData.dust}`;
+        const grid = $('altar-grid');
+        grid.innerHTML = '';
+
+        for (const u of META_UPGRADES) {
+          const lv = saveData.meta[u.id] || 0;
+          const maxed = lv >= u.maxLv;
+          const cost = u.baseCost + lv * u.stepCost;
+          const div = document.createElement('div');
+          div.className = 'shop-item';
+          div.innerHTML = `
+            <div class="shop-head">
+              <span>${u.icon} ${u.name} <span style="color:#fde68a;">Lv.${lv}/${u.maxLv}</span></span>
+              <span class="gold-chip tabular">${maxed ? '已滿級' : `✨ ${cost}`}</span>
+            </div>
+            <div class="shop-desc">${u.desc}</div>
+            <button class="secondary-btn" ${maxed || saveData.dust < cost ? 'disabled' : ''}>
+              ${maxed ? '✓ 已達最高等級' : `消耗 ${cost} 星塵升級`}
+            </button>
+          `;
+          const btn = div.querySelector('button');
+          btn.addEventListener('click', () => {
+            if (maxed || saveData.dust < cost) return;
+            saveData.dust -= cost;
+            saveData.meta[u.id] = lv + 1;
+            persistSave();
+            AudioFX.levelUp();
+            renderAltarModal();
+            refreshStartRecords();
+          });
+          grid.appendChild(div);
+        }
+      }
+
+      function refreshStartRecords() {
+        $('rec-kills').textContent = saveData.bestKills;
+        $('rec-time').textContent = formatTime(saveData.bestTime);
+        $('rec-dust').textContent = saveData.dust;
+      }
+
+      // ---- Leaderboard System ----
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function normalizePlayerName(raw) {
+        const cleaned = String(raw || '').trim().slice(0, 12);
+        return cleaned || '無名獵手';
+      }
+
+      function formatShortDate(d) {
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mi = String(d.getMinutes()).padStart(2, '0');
+        return `${mm}/${dd} ${hh}:${mi}`;
+      }
+
+      function recordLeaderboardRun() {
+        const p = state.player;
+        const entry = {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name: normalizePlayerName(saveData.lastPlayerName),
+          mode: state.difficulty || 'normal',
+          level: p.level,
+          kills: p.kills,
+          time: Math.floor(state.elapsed),
+          date: formatShortDate(new Date())
+        };
+        saveData.leaderboard.push(entry);
+        saveData.leaderboard.sort((a, b) => (b.kills - a.kills) || (b.level - a.level) || (b.time - a.time));
+        if (saveData.leaderboard.length > 50) saveData.leaderboard.length = 50;
+        lastRecordedRunId = entry.id;
+
+        const allRank = saveData.leaderboard.findIndex(r => r.id === entry.id) + 1;
+        const modeList = saveData.leaderboard.filter(r => r.mode === entry.mode);
+        const modeRank = modeList.findIndex(r => r.id === entry.id) + 1;
+        return { entry, allRank, modeRank };
+      }
+
+      function saveCurrentRunPlayerName(silent = false) {
+        const input = $('go-player-name');
+        if (!input) return;
+        const name = normalizePlayerName(input.value);
+        input.value = name;
+        saveData.lastPlayerName = name;
+        if (lastRecordedRunId) {
+          const target = saveData.leaderboard.find(r => r.id === lastRecordedRunId);
+          if (target) target.name = name;
+        }
+        persistSave();
+        if (!silent) {
+          showToast(`🏷️ 排行名稱已儲存：${name}`);
+        }
+      }
+
+      function openLeaderboardModal(returnTo = 'start', initialFilter = 'all') {
+        lbReturnModal = returnTo;
+        currentLbFilter = initialFilter;
+        renderLeaderboardModal();
+        showModal('leaderboard');
+      }
+
+      function renderLeaderboardModal() {
+        document.querySelectorAll('[data-lb-filter]').forEach(b => {
+          b.classList.toggle('active', b.dataset.lbFilter === currentLbFilter);
+        });
+        const list = currentLbFilter === 'all'
+          ? saveData.leaderboard
+          : saveData.leaderboard.filter(r => r.mode === currentLbFilter);
+
+        const wrap = $('lb-table-wrap');
+        if (list.length === 0) {
+          wrap.innerHTML = `<div style="color:var(--text-secondary); font-size:13px; padding:12px 4px;">尚無此模式的戰鬥紀錄。完成一場戰鬥後將自動記錄名稱、模式、等級與殺怪數！</div>`;
+          return;
+        }
+
+        wrap.innerHTML = `
+          <div class="lb-table-scroll">
+            <table class="lb-table tabular">
+              <thead>
+                <tr>
+                  <th>名次</th>
+                  <th>玩家</th>
+                  <th>模式</th>
+                  <th>等級</th>
+                  <th>殺怪</th>
+                  <th class="col-time">存活</th>
+                  <th class="col-date">時間</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${list.slice(0, 20).map((row, idx) => {
+                  const d = DIFFICULTIES[row.mode] || DIFFICULTIES.normal;
+                  const isNew = row.id === lastRecordedRunId;
+                  const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+                  const safeName = escapeHtml(row.name || '無名獵手');
+                  return `
+                    <tr class="${isNew ? 'lb-highlight' : ''}">
+                      <td class="lb-rank">${medal}${isNew ? ' <span style="font-size:10px; color:#34d399;">NEW</span>' : ''}</td>
+                      <td>
+                        <span class="lb-name-main" title="${safeName}">${safeName}</span>
+                        <span class="lb-sub-meta">${formatTime(row.time || 0)}</span>
+                      </td>
+                      <td><span class="diff-badge ${d.id}">${d.label}</span></td>
+                      <td><strong>Lv.${row.level}</strong></td>
+                      <td><strong>${row.kills}</strong></td>
+                      <td class="col-time">${formatTime(row.time || 0)}</td>
+                      <td class="col-date" style="color:var(--text-muted); font-size:11px; white-space:nowrap;">${row.date || '-'}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      function openPauseModal() {
+        if (!state || state.gameOver) return;
+        showModal('pause');
+      }
+
+      function triggerGameOver(endedVoluntarily = false) {
+        state.gameOver = true;
+        state.running = false;
+        if (!endedVoluntarily) AudioFX.gameOver();
+
+        const p = state.player;
+        const diff = DIFFICULTIES[state.difficulty] || DIFFICULTIES.normal;
+        const endDust = Math.max(
+          endedVoluntarily ? 0 : 12,
+          Math.round((p.kills * 0.45 + state.elapsed * 0.25 + p.chestsOpened * 6) * diff.dustMult)
+        );
+        saveData.dust += endDust;
+        saveData.totalRuns += 1;
+        const isNewBestKills = p.kills > saveData.bestKills;
+        if (isNewBestKills) saveData.bestKills = p.kills;
+        if (state.elapsed > saveData.bestTime) saveData.bestTime = Math.floor(state.elapsed);
+        const { allRank, modeRank } = recordLeaderboardRun();
+        persistSave();
+        refreshStartRecords();
+
+        $('go-title').textContent = endedVoluntarily ? '戰鬥結算！戰績已記入排行榜' : '英勇倒下！本局戰果與排行結算';
+        $('go-summary').innerHTML = `
+          <div class="stat-line"><span>⚔️ 挑戰難度模式</span><strong><span class="diff-badge ${diff.id}">${diff.icon} ${diff.label}</span></strong></div>
+          <div class="stat-line"><span>📈 最終等級 / 存活時間</span><strong>Lv.${p.level} / ${formatTime(state.elapsed)}</strong></div>
+          <div class="stat-line"><span>💀 總擊殺怪物</span><strong>${p.kills} 隻 ${isNewBestKills ? '🏆 新紀錄!' : ''}</strong></div>
+          <div class="stat-line"><span>🏆 排行榜名次</span><strong style="color:#34d399;">${diff.label}第 ${modeRank} 名（總榜第 ${allRank} 名）</strong></div>
+          <div class="stat-line"><span>🃏 抽卡次數 / 開啟寶箱</span><strong>${p.draftCount} 次 / ${p.chestsOpened} 個</strong></div>
+          <div class="stat-line"><span>✨ 獲得星塵（寶箱已存＋結算）</span><strong style="color:#fbbf24;">+${p.chestDustEarned} ＋ +${endDust}（總計 ${saveData.dust}）</strong></div>
+        `;
+        const nameInput = $('go-player-name');
+        if (nameInput) nameInput.value = saveData.lastPlayerName || '';
+        showModal('gameover');
+      }
+
+      function startRun() {
+        AudioFX.unlock();
+        createNewGame(selectedStartStyle);
+        $('hud').classList.remove('hidden');
+        document.querySelectorAll('.style-btn').forEach(b => {
+          b.classList.toggle('selected', b.dataset.style === selectedStartStyle);
+        });
+        syncAutoModeButton();
+        $('ico-sound').textContent = saveData.soundOn ? '🔊' : '🔇';
+        showModal(null);
+        showToast('🤖 全自動戰鬥已啟動！專心走位，彈窗皆可用 ← / → + Enter 決定！');
+      }
+
+      // ============================================================
+      // 10. UI EVENT WIRING
+      // ============================================================
+      document.querySelectorAll('[data-pick-diff]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectDifficulty(btn.dataset.pickDiff);
+        });
+      });
+
+      document.querySelectorAll('[data-pick-style]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectStartStyle(btn.dataset.pickStyle);
+        });
+      });
+
+      document.querySelectorAll('.style-btn').forEach(btn => {
+        btn.addEventListener('click', () => setAttackStyle(btn.dataset.style));
+      });
+
+      document.querySelectorAll('.skill-btn').forEach(btn => {
+        btn.addEventListener('click', () => castSkill(btn.dataset.skill));
+      });
+
+      $('btn-start-game').addEventListener('click', startRun);
+      $('btn-aim-mode').addEventListener('click', toggleAimMode);
+      $('btn-sheet').addEventListener('click', () => openSheetModal('stats'));
+      $('btn-sound').addEventListener('click', toggleSound);
+      $('btn-pause').addEventListener('click', openPauseModal);
+      $('btn-close-sheet').addEventListener('click', closeAllModalsAndResume);
+
+      document.querySelectorAll('[data-sheet-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentSheetTab = btn.dataset.sheetTab;
+          renderSheetModal();
+        });
+      });
+
+      $('btn-reroll-cards').addEventListener('click', () => {
+        const p = state.player;
+        if (p.rerollsLeft > 0) {
+          p.rerollsLeft -= 1;
+          renderDraftCards();
+        } else if (p.gold >= 35) {
+          p.gold -= 35;
+          renderDraftCards();
+        }
+      });
+
+      $('btn-equip-item').addEventListener('click', () => {
+        if (!pendingChestItem) return;
+        state.player.equip[pendingChestItem.slot] = pendingChestItem;
+        const st = getStats();
+        state.player.hp = Math.min(st.maxHp, state.player.hp);
+        AudioFX.levelUp();
+        showToast(`✅ 已穿戴：${pendingChestItem.name}`);
+        pendingChestItem = null;
+        closeAllModalsAndResume();
+      });
+
+      $('btn-salvage-item').addEventListener('mouseenter', () => { chestFocusIdx = 0; updateChestKeyboardFocus(); });
+      $('btn-equip-item').addEventListener('mouseenter', () => { chestFocusIdx = 1; updateChestKeyboardFocus(); });
+
+      $('btn-salvage-item').addEventListener('click', () => {
+        if (!pendingChestItem) return;
+        salvageEquipment(pendingChestItem, false);
+        pendingChestItem = null;
+        closeAllModalsAndResume();
+      });
+
+      $('btn-save-name').addEventListener('click', () => saveCurrentRunPlayerName(false));
+      $('btn-open-leaderboard').addEventListener('click', () => openLeaderboardModal('start', 'all'));
+      $('btn-go-leaderboard').addEventListener('click', () => {
+        saveCurrentRunPlayerName(true);
+        openLeaderboardModal('gameover', state ? state.difficulty : 'all');
+      });
+      $('btn-close-leaderboard').addEventListener('click', () => showModal(lbReturnModal));
+      document.querySelectorAll('[data-lb-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentLbFilter = btn.dataset.lbFilter;
+          renderLeaderboardModal();
+        });
+      });
+
+      $('btn-open-altar').addEventListener('click', () => { renderAltarModal(); showModal('altar'); });
+      $('btn-go-altar').addEventListener('click', () => { saveCurrentRunPlayerName(true); renderAltarModal(); showModal('altar'); });
+      $('btn-close-altar').addEventListener('click', () => {
+        if (state && !state.gameOver && state.running) closeAllModalsAndResume();
+        else showModal('start');
+      });
+      $('btn-altar-start').addEventListener('click', startRun);
+      $('btn-reset-save').addEventListener('click', () => {
+        if (confirm('確定要清除所有星塵、永久強化與排行榜紀錄嗎？')) {
+          saveData = structuredClone(DEFAULT_SAVE);
+          persistSave();
+          renderAltarModal();
+          refreshStartRecords();
+          showToast('已重置本機存檔');
+        }
+      });
+
+      $('btn-pause-resume').addEventListener('click', closeAllModalsAndResume);
+      $('btn-pause-restart').addEventListener('click', startRun);
+      $('btn-pause-quit').addEventListener('click', () => {
+        if (state && !state.gameOver && (state.player.kills > 0 || state.elapsed >= 3)) {
+          triggerGameOver(true);
+        } else {
+          state.running = false;
+          $('hud').classList.add('hidden');
+          refreshStartRecords();
+          showModal('start');
+        }
+      });
+      $('btn-go-retry').addEventListener('click', () => {
+        saveCurrentRunPlayerName(true);
+        startRun();
+      });
+
+      // ============================================================
+      // 11. MAIN RAF LOOP
+      // ============================================================
+      let lastTime = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        update(dt);
+        render();
+        if (state) updateHUD();
+        requestAnimationFrame(frame);
+      }
+
+      refreshStartRecords();
+      selectDifficulty(selectedDifficulty);
+      selectStartStyle('melee');
+      $('ico-sound').textContent = saveData.soundOn ? '🔊' : '🔇';
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
