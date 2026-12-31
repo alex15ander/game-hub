@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>松間五子棋</title>
+<style>
+*{box-sizing:border-box}
+body{min-height:100svh;margin:0;background:radial-gradient(ellipse at 20% 20%,#fffcf2,transparent 70%),#f3f1e8;color:#203d35;font:16px system-ui,"PingFang TC",sans-serif}
+header,main,footer{width:min(94%,1020px);margin:auto}
+header,nav,.row,button,.person,footer{display:flex;align-items:center}
+header{justify-content:space-between;padding:24px 0;border-bottom:1px solid #233f321c}
+h1{display:flex;align-items:center;gap:13px;font: bold 28px Georgia,"Songti TC",serif;letter-spacing:4px;margin:0}
+.logo{display:grid;grid-template-columns:repeat(2,12px);gap:3px;padding:8px;background:#204b3d;border-radius:12px}
+.logo i{border-radius:50%;height:12px;background:#fff9e7}
+.logo i:first-child,.logo i:last-child{background:#e3aa64}
+button,select{font:inherit;color:inherit;cursor:pointer}
+button{border:0;background:none;justify-content:center;gap:8px;padding:11px 14px;border-radius:12px;font-weight:600;transition:transform .18s}
+button:hover:enabled{background-color:#204b3d12}
+button:disabled{opacity:.42;cursor:default}
+button:active:enabled{transform:scale(.97)}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+main{display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:38px;align-items:center;margin:clamp(20px,5vh,64px) auto;max-width:min(1020px,calc(78vh + 354px))}
+#wood{padding:5%;position:relative;background:repeating-linear-gradient(3deg,#84460206 0 1px,transparent 2px 5px),linear-gradient(118deg,#edbf80,#f6d49b 40%,#e8b572);border-radius:19px;box-shadow:inset 0 0 0 2px #ffffff50,inset 0 0 25px #994d192b,0 5px #b87b43,0 18px 34px #56331026}
+#grid{display:grid;grid-template-columns:repeat(15,1fr);aspect-ratio:1;position:relative;touch-action:manipulation}
+#grid:before{content:"";position:absolute;inset:3.33333%;background:linear-gradient(#79522e 1px,transparent 1px),linear-gradient(90deg,#79522e 1px,transparent 1px);background-size:calc(100% / 14) calc(100% / 14);box-shadow:0 0 0 1px #79522e;pointer-events:none}
+#grid button{min-height:0;position:relative;padding:0;min-width:0;background:none;transition:none;-webkit-tap-highlight-color:transparent}
+.star:before{content:"";position:absolute;width:19%;aspect-ratio:1;background:#644120;border-radius:50%}
+.stone,#grid .piece:after{background:radial-gradient(circle at 32% 23%,#626666,#232626 42%,#090b0b 80%);box-shadow:1px 3px 4px #44260e65;border-radius:50%;width:30px;height:30px}
+.stone.white,#grid .white:after{background:radial-gradient(circle at 33% 25%,white,#fcfcf6 42%,#cecfc6 85%)}
+#grid .piece:after{content:"";position:absolute;inset:5%;width:auto;height:auto}
+#grid .last:before{content:"";position:absolute;width:18%;aspect-ratio:1;background:#e97046;border-radius:50%;z-index:1}
+#grid .win:after{outline:3px solid #de572a}
+@media(hover:hover){#grid.ready button:not(.piece):hover{background:#17352f40;transform:scale(.78);border-radius:50%}}
+aside{display:grid;gap:20px}
+.mode,.players{background:#fffef9;border:1px solid #163a2e1a;border-radius:16px;padding:5px}
+.row>*{flex:1}
+.mode button{font-size:15px;padding:13px 0}
+.mode button[aria-pressed=true],.primary{color:white;background:#205545}
+.primary:hover:enabled{background:#163e33}
+.status{background:linear-gradient(135deg,#123e35,#326757);border-radius:19px;position:relative;overflow:hidden;color:#fffbea;padding:24px;height:174px}
+.status svg{position:absolute;bottom:0;right:0;width:100%;height:auto;stroke:none}
+#count{color:#ead29d;letter-spacing:2px;font-size:14px}
+h2{position:relative;margin:10px 0;font: bold 29px "Songti TC",serif;letter-spacing:2px}
+.players{padding:0 19px}
+.person{gap:14px;padding:18px 0;font-weight:600}
+.person+.person{border-top:1px solid #eeeae1}
+small{margin-left:auto;color:#64796e;font-weight:400}
+.actions{gap:12px}
+.actions button{height:50px;padding:0}
+#undo{border:1px solid #9fafa5}
+footer{justify-content:center;gap:12px;color:#697b71;font-size:14px;letter-spacing:2px;padding-bottom:20px}
+footer:before,footer:after{content:"";width:40px;height:1px;background:#bcc5ba}
+dialog{border:none;border-radius:20px;background:#fffdf5;color:inherit;width:min(90%,400px);padding:28px;line-height:1.8}
+dialog::backdrop{background:#102d2866}
+dialog button{width:100%}
+@media(max-width:850px){
+header,main{max-width:580px}
+header{padding:10px 0}h1{font-size:22px;gap:8px}.logo{transform:scale(.85)}nav button{padding:9px;font-size:14px}
+main{display:flex;flex-direction:column;gap:12px;margin:14px auto}aside{display:contents}main>* ,aside>*{width:100%}
+.mode{order:-2;padding:3px}.mode button{padding:9px}
+.status{order:-1;height:62px;padding:0 15px;display:flex;align-items:center;gap:12px}.status svg{width:42%}h2{font-size:21px}#count{font-size:12px}
+.players{display:flex;justify-content:space-around;margin-top:4px;padding:0}.person{padding:12px 0;gap:7px;font-size:14px}.person+.person{border:0}.stone{width:21px;height:21px}
+#wood{padding:3.5%;border-radius:13px}.actions button{height:44px}footer{font-size:12px}
+}
+
+:root{--ink:#183f34;--muted:#526a60;--panel:#fffef9;--edge:#ced7cd}
+body{color:var(--ink)}
+button{min-height:44px;min-width:44px}
+button:focus-visible,#grid .aim{outline:3px solid #c44919;outline-offset:2px;z-index:2}
+#grid button:focus-visible,#grid .aim{outline:2px solid #923616;outline-offset:-1px;border-radius:50%}
+#grid .aim:after{content:"";position:absolute;inset:8%;background:#171b19aa;border-radius:50%}
+#grid.light .aim:after{background:#fffdf5ce}
+#grid{touch-action:pinch-zoom}
+#grid .last:before{background:#ef5829;box-shadow:0 0 0 1px white;width:21%}
+#wood{background:repeating-linear-gradient(2deg,#8949120a 0 1px,transparent 1px 6px),repeating-linear-gradient(178deg,#fff4ca16 0 2px,transparent 3px 19px),linear-gradient(115deg,#deb074,#f7d7a2 46%,#e5b371);box-shadow:inset 0 0 0 2px #fff6dc70,inset 0 0 0 6px #97551918,inset 0 0 28px #91450e30,0 5px #aa6935,0 16px 34px #54361024}
+.axis{position:absolute;font:500 12px system-ui;color:#6a431f;transform:translate(-50%,-50%);pointer-events:none}
+.mode,.players,dialog{background:var(--panel);color:var(--ink);border-color:var(--edge)}
+small,footer{color:var(--muted)}
+.person+.person,header{border-color:var(--edge)}
+.person.active small{color:var(--ink);font-weight:600}
+.person.active:before{content:"";width:7px;height:7px;border-radius:50%;background:#db8743;position:absolute;left:-13px}
+.person{position:relative}
+.players{padding:0 23px}
+.status{color:#fffbef}
+.mode button[aria-pressed=true],.primary{background:#195342}
+#sound{border:1px solid var(--edge);padding:0;border-radius:50%;margin-right:6px}
+#undo{border-color:var(--muted)}
+@media(min-width:851px){
+ header{padding:16px 0}
+ main{margin:clamp(18px,3vh,36px) auto;max-width:min(1020px,calc(100svh + 164px))}
+ #wood{padding:5%}
+ .status{height:186px}
+ aside{gap:18px}
+ footer{padding-bottom:10px}
+}
+@media(max-width:850px){
+ .axis{display:none}
+ .players{padding:0 8px}
+ .person{min-height:49px}
+ .status svg{width:min(42%,175px)}
+ .status{gap:9px}
+ h2{letter-spacing:1px;font-size:20px}
+}
+@media(prefers-color-scheme:dark){
+ :root{--ink:#f1f4e8;--muted:#becfc6;--panel:#1a332e;--edge:#3b554c}
+ body{background:radial-gradient(ellipse at top left,#1b342e,#0c1d19)}
+ .primary,.mode button[aria-pressed=true]{background:#296e59}
+ button:hover:enabled{background-color:#ffffff17}
+ .primary:hover:enabled{background:#245f4e}
+ .status{box-shadow:inset 0 0 0 1px #ffffff24}
+ button:focus-visible{outline-color:#ffc088}
+}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+[hidden],.classic .battle,body:not(.classic) .players,body:not(.classic) footer,.classic .competitive,body:not(.classic) .traditional{display:none}
+body:not(.classic) main{grid-template-columns:minmax(0,1fr) 366px;max-width:1080px;gap:26px;margin:18px auto}
+body:not(.classic) aside{gap:10px}
+body:not(.classic) .status{min-height:82px;height:auto;padding:12px 18px}
+body:not(.classic) .status svg{width:55%}
+body:not(.classic) h2{font-size:23px;margin:3px 0}
+.mode button{padding:6px 0}
+#ruleset{border:1px solid var(--edge);background:var(--panel);margin-right:12px}
+#duel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hero{background:var(--panel);padding:10px 12px;border:1px solid var(--edge);border-radius:14px;font-size:14px}
+.hero.current{box-shadow:inset 0 0 0 2px #c38837}
+.hero div{display:flex;align-items:center;gap:6px}
+.hero div+div{margin-top:5px}
+.hero .stone{height:19px;width:19px}
+.hero em,.hero div>:last-child:not(:only-child){margin-left:auto}
+.hero em{font-style:normal;font-weight:600}
+.hero .life{height:8px;border-radius:8px;background:#81857d40;overflow:hidden}
+.life i{height:100%;background:#259675;border-radius:8px}
+#hero2 .life i{background:#dc7853}
+.hero strong,#shop strong{color:#875113}
+#feed{background:var(--panel);border-left:3px solid #b77b38;padding:8px 12px;border-radius:0 9px 9px 0;font-size:14px;line-height:1.5;min-height:58px}
+#hint{font-size:14px;font-weight:600;margin-bottom:7px}
+#shop{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#shop button{flex-direction:column;padding:8px 0;gap:3px;background:var(--panel);border:1px solid var(--edge)}
+#shop span,#shop strong{font-size:13px}
+#shop span{font-weight:400}
+#shop svg{color:#ac592c;width:23px;height:23px}
+#shop button:disabled{opacity:1;background:transparent;color:var(--muted)}
+#shop button:disabled svg,#shop button:disabled strong{color:inherit}
+#shop button[aria-pressed=true]{background:#195342;color:white;box-shadow:inset 0 0 0 2px #dfa95d}
+#shop button[aria-pressed=true] *{color:white}
+#shop button:hover:enabled{border-color:#b27621}
+#supply{font-size:13px;color:var(--muted);text-align:center}
+#grid .mine:before{content:"";position:absolute;width:37%;aspect-ratio:1;transform:rotate(45deg);background:#ffe179;border:2px solid #854503;box-shadow:0 0 0 2px #ffefad99;border-radius:2px}
+#grid .cleared:before{content:"";position:absolute;width:60%;aspect-ratio:1;border:2px dashed #973a20;border-radius:50%;background:#ffeed299}
+dialog{max-height:86svh}
+dialog p{font-size:15px}
+dialog select{width:100%;padding:12px;border-radius:10px;background:var(--panel)}
+dialog .row{gap:8px}
+@media(prefers-color-scheme:dark){
+ .hero strong,#shop strong,#shop svg{color:#f2c17c}
+}
+@media(max-width:850px){
+ body:not(.classic) main{max-width:560px;gap:8px;margin:8px auto 18px}
+ body:not(.classic) .status{min-height:46px;height:auto;padding:0 12px;order:-4}
+ body:not(.classic) .status svg{width:34%}
+ body:not(.classic) h2{font-size:19px}
+ header,nav,.hero div{flex-wrap:wrap}
+ #shop button{min-width:0}
+ #shop{grid-template-columns:repeat(4,minmax(0,1fr))}
+ body:not(.classic) .mode{order:-5}
+ #duel{order:-3}
+ .hero{padding:6px 10px;font-size:13px}
+ .hero div+div{margin-top:2px}
+ #feed{margin-top:4px;font-size:13px;padding:5px 9px;min-height:49px}
+ #hint{margin-bottom:4px}
+ #shop button{padding:5px 0;gap:1px;font-size:15px}
+ #shop svg{width:18px;height:18px}
+ header{padding:5px 0}
+ #ruleset{font-size:14px;padding:5px 8px;margin-right:4px}
+ h1{font-size:19px;letter-spacing:1px;gap:2px}
+ nav button{padding:4px;gap:4px}
+ #sound{margin:0 3px 0 0}
+}
+@media(max-width:370px){.logo,nav button:last-child svg{display:none}.hero{padding:6px}.hero div{gap:3px}}
+</style>
+<header><h1><span class="logo"><i></i><i></i><i></i><i></i></span>松間五子棋</h1>
+<nav><button id="ruleset" aria-label="選擇玩法模式">競技場 ▾</button><button id="sound" aria-label="音效" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+<button onclick="document.querySelector('dialog').showModal()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3q-1 .5-1 2M12 17h.01"/></svg>玩法</button></nav></header>
+<main>
+<div id="wood"><div id="grid" aria-label="十五路棋盤"></div></div>
+<aside>
+<div class="mode row"><button id="cpu"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="4"/><path d="M12 3v3M8 12v2m8-2v2"/></svg>人機對戰</button><button id="local"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20a7 6 0 0 1 14 0M16 5q6 3 0 6m2 4q4 1 4 5"/></svg>本機雙人</button></div>
+<div class="status" role="status">
+<svg viewBox="0 0 316 128" aria-hidden="true">
+<circle cx="255" cy="45" r="25" fill="#f5cb8c"/>
+<path fill="#8eb49b" d="M0 118L88 88 112 93 185 58 203 66 231 54 247 61 289 33 316 43V128H0"/>
+<path fill="#548879" d="M0 83L47 91 80 86 133 102 168 87 198 85 261 64 275 68 316 54V128H0"/>
+<path fill="#2d6154" d="M0 92Q120 90 172 117L225 92 246 91 316 66V128H0"/>
+<path fill="#103c34" d="M0 106Q63 115 106 128H316V80Q262 109 207 111L142 128H0"/>
+<path stroke="#183e33" d="M229 39l6 2 5-5m-22-8 4 2 4-4"/>
+<g fill="#103c34" id="pine"><path d="M282 110q6-24 2-56l4 18 9-9-8 14 1 10 11-7-11 12 1 18z"/>
+<path d="M264 59q2-6 9-5 1-6 8-5 5-8 10 0 8-1 9 6l5 3q-19 4-41 1M248 76q3-6 11-5 1-5 8-4 5-6 10 0 7-1 11 7-20 5-40 2M287 68q3-7 11-6 6-7 10-2 8-1 12 7-17 4-33 1M258 89q5-7 10-6 7-8 12-2l8 6q-15 5-30 2"/>
+<path d="M285 83l-17-10 17 6z"/></g>
+<use href="#pine" transform="translate(111 33) scale(.7)"/>
+</svg>
+<span id="count"></span><h2 id="turn"></h2></div>
+<section id="duel" class="battle"><div class="hero" id="hero1"></div><div class="hero" id="hero2"></div></section>
+<div id="feed" class="battle" role="status"></div>
+<section class="battle"><div id="hint" role="status"></div><div id="shop"></div></section>
+<div class="battle" id="supply">◇ +12 金 · 落子 +7 金 · 每 5 秒各 +1（每手最多 3）</div>
+<div class="players"><div class="person"><span class="stone"></span>黑棋<small id="black"></small></div><div class="person"><span class="stone white"></span>白棋<small id="white"></small></div></div>
+<div class="actions row"><button id="undo"><svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M4 11h10q7 0 7 8"/></svg>悔棋</button><button id="reset" class="primary"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></svg>重新開始</button></div>
+</aside></main>
+<footer>15 × 15　黑棋先行・五子連線獲勝</footer>
+<dialog><h2>遊戲玩法</h2><section class="competitive"><p>黑先白後，每人 100 生命。橫、直、斜取最長一線，三連打 8、四連打 18、五連以上打 60 並移除所有達五連的線。生命歸零落敗，第 100 手後比剩餘生命，同分和棋。</p>
+<p>每次落子得 10 經驗與 7 金。每 20 經驗升一級並獎勵 10 金，最高 10 級。四個菱形金礦落子加 12 金。每手雙方每 5 秒各得 1 金，最多 3 金。離開頁面或閱讀說明暫停計時。</p>
+<p>每手先選一項戰術或直接下棋。再按一次可取消，落子時付費。破陣與雷擊只在三連以上生效，否則不消耗。三級解鎖雷擊，初始追加 12 傷害，五、七、十級分別提高到 16、20、24。用後需再下三手才可使用。回春最多補到 100，護盾抵擋 18 點傷害，耗盡前不能再買。</p></section><p class="traditional">選擇棋盤交叉點落子，黑先白後。橫、直或斜向連成五顆以上就贏，滿盤仍無勝負則和棋。</p><p>手機可按住滑動選點，放開落子，滑出棋盤取消。鍵盤可用方向鍵選點、Enter 落子。橘點標示最後一手。人機對戰時你執黑，悔棋會退回到你上次落子前。雙人對戰每次退一手。</p><p>切換模式或重新開始會清空棋盤。</p><form method="dialog"><button class="primary">知道了</button></form></dialog>
+<dialog id="settings"><h2>對局模式</h2><select id="format" aria-label="對局模式"><option value="arena">競技場・生命歸零落敗</option><option value="classic">經典棋・五子連線獲勝</option></select><p>切換模式會開啟新棋局。</p><div class="row"><button onclick="$('settings').close()">取消</button><button class="primary" id="apply">套用</button></div></dialog>
+<script>
+const $=id=>document.getElementById(id), grid=$('grid'), cells=[], board=Array(225).fill(0), moves=[]
+let ai=true, timer, won=[], enabled=true, audio
+const names=['空位','黑棋','白棋'], dirs=[[1,0],[0,1],[1,1],[1,-1]]
+for(let i=0;i<225;i++){
+ const b=document.createElement('button')
+ b.onclick=()=>{if(!over()&&!thinking()&&!board[i]) play(i)}
+ cells.push(b)
+ grid.append(b)
+}
+let focusIndex=112, aiming=null
+function focusCell(i){
+ cells[focusIndex].tabIndex=-1
+ focusIndex=i
+ cells[i].tabIndex=0
+}
+cells.forEach((b,i)=>{
+ b.tabIndex=i===focusIndex?0:-1
+ b.onfocus=()=>focusCell(i)
+ b.onkeydown=e=>{ if(e.key==='Enter'){e.preventDefault();if(!e.repeat)b.click();return}
+  const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-15,ArrowDown:15}[e.key]
+  if(!step)return
+  e.preventDefault()
+  if((step===1&&i%15===14)||(step===-1&&i%15===0))return
+  cells[i+step]?.focus()
+ }
+})
+for(let j=0;j<15;j++){
+ for(const vertical of [false,true]){
+  const label=document.createElement('span')
+  label.className='axis'
+  label.setAttribute('aria-hidden','true')
+  label.textContent=vertical?j+1:String.fromCharCode(65+j)
+  label.style[vertical?'top':'left']=(8+j*6)+'%'
+  label.style[vertical?'left':'top']='3.7%'
+  $('wood').append(label)
+ }
+}
+function aim(e){
+ aiming?.classList.remove('aim')
+ const b=document.elementFromPoint(e.clientX,e.clientY)
+ aiming=b?.parentNode===grid&&!b.classList.contains('piece')?b:null
+ aiming?.classList.add('aim')
+}
+function cancelAim(){aiming?.classList.remove('aim');aiming=null}
+grid.onpointerdown=e=>{
+ if(e.pointerType==='mouse'||over()||thinking()||!e.isPrimary)return
+ grid.setPointerCapture(e.pointerId)
+ aim(e)
+}
+grid.onpointermove=e=>{if(grid.hasPointerCapture(e.pointerId)&&e.target===grid)aim(e)}
+grid.onpointercancel=cancelAim
+grid.onpointerup=e=>{
+ if(!grid.hasPointerCapture(e.pointerId)||e.target!==grid)return
+ aim(e)
+ const b=aiming
+ cancelAim()
+ if(b){focusCell(cells.indexOf(b));b.click()}
+}
+const fresh=()=>({hp:100,shield:0,gold:30,xp:0,cd:0})
+let fighters=[null,fresh(),fresh()],arena=true,choice='',result='',notes=[],income=0
+const snapshots=[], mines=[48,56,168,176], level=f=>1+Math.floor(f.xp/20)
+const tools={
+ strike:['破陣',30,'連線 +15','三連以上多造成 15 傷害，未連線不扣款。','M4 20L18 6M14 5l6-1-1 6L9 17l-2-2zM4 12l8 8'],
+ guard:['護盾',25,'護盾 +18','抵擋接下來的 18 點傷害，護盾上限 18。','M12 2l8 4v6q0 6-8 10-8-4-8-10V6zM8 11l3 3 5-6'],
+ heal:['回春',35,'生命 +20','回復 20 點生命，最多 100。','M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'],
+ skill:['雷擊',0,'連線 +12','三級解鎖，三連以上追加傷害，隨等級提高，使用後冷卻三個己方回合。','M14 2L4 14h7l-1 8 10-13h-7z']
+}
+const me=()=>fighters[moves.length%2+1]
+function power(a){return level(a)>=10?24:level(a)>=7?20:level(a)>=5?16:12}
+function locked(k,f){
+ return k==='skill'?(level(f)<3?'3 級解鎖':f.cd?'冷卻 '+f.cd+' 手':''):
+ k==='heal'&&f.hp===100?'滿血':k==='guard'&&f.shield>0?'有盾':f.gold<tools[k][1]?'差 '+(tools[k][1]-f.gold)+' 金':''
+}
+for(const [k,[label,cost,desc,info,path]] of Object.entries(tools)){
+ const b=document.createElement('button')
+ b.id=k;b.title=info
+ b.innerHTML='<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>'+label+'<span>'+desc+'</span><strong></strong>'
+ b.onclick=()=>{choice=choice===k?'':k;hud()}
+ $('shop').append(b)
+}
+function hud(){
+ if(!arena)return
+ const p=moves.length%2+1,f=me()
+ $('supply').textContent='◇ 礦 +12 金 · 落子 +7 金 · 每 5 秒各 +1（'+income+'/3）'
+ for(const j of [1,2]){
+  const a=fighters[j],l=level(a),box=$('hero'+j)
+  box.classList.toggle('current',j===p&&!result)
+  box.innerHTML='<div><i class="stone '+(j===2?'white':'')+'"></i><b>'+names[j]+(ai?(j===1?'・你':'・電腦'):'')+'</b><em>'+l+' 級</em></div>'+
+   '<div>生命 '+a.hp+'<b>盾 '+a.shield+'</b></div><div class="life"><i style="width:'+a.hp+'%"></i></div>'+
+   '<div><strong>'+a.gold+' 金</strong><span>'+(l===10?'已滿級':'經驗 '+a.xp%20+'/20')+'</span></div>'
+ }
+ for(const [k,[label,cost]] of Object.entries(tools)){
+  const b=$(k),why=locked(k,f)
+  if(k==='skill')b.querySelector('span').textContent='連線 +'+power(f)
+  b.disabled=!!why||!!result||thinking()
+  b.setAttribute('aria-pressed',choice===k)
+  b.lastChild.textContent=why||(cost?cost+' 金':'免費')
+  b.title=tools[k][3]+(why?'（'+why+'）':'')
+ }
+ $('hint').textContent=result?'本局結束・可悔棋或再戰一局':choice?'已選'+tools[choice][0]+'，落子生效・再按取消':thinking()?'電腦正在選擇戰術':'可直接落子，或先選一項戰術'
+ $('feed').textContent=notes.slice(-2).join(' ｜ ')||'三連扣 8、四連扣 18、五連扣 60 並消線。生命歸零即敗。'
+ $('reset').lastChild.textContent=result?'再戰一局':'重新開始'
+}
+function groups(i,p){return dirs.map(d=>line(i,p,d).group)}
+function lengthAt(i,p){return Math.max(...groups(i,p).map(g=>g.length))}
+function damage(n){return n>=5?60:n===4?18:n===3?8:0}
+function tactic(i){
+ const a=fighters[2],b=fighters[1],hit=damage(lengthAt(i,2))
+ const can=k=>!locked(k,a)
+ if(hit&&can('strike')&&hit+15>=b.hp+b.shield&&hit+power(a)<b.hp+b.shield)return 'strike'
+ if(hit&&can('skill'))return 'skill'
+ if(a.hp<=35&&can('heal'))return 'heal'
+ if(hit&&can('strike'))return 'strike'
+ if(a.hp<=80&&can('heal'))return 'heal'
+ if(a.shield===0&&can('guard')&&moves.length>=5)return 'guard'
+ return ''
+}
+function resolveBattle(i,p){
+ const a=fighters[p],b=fighters[3-p],gs=groups(i,p)
+ const n=Math.max(...gs.map(g=>g.length)),hit=damage(n),old=level(a)
+ const log=[names[p]+' '+String.fromCharCode(65+i%15)+(1+Math.floor(i/15))]
+ let extra=0
+ if(choice&&!locked(choice,a)){
+  if(!hit&&['strike','skill'].includes(choice))log.push('未連線，未消耗')
+  else{
+   a.gold-=tools[choice][1]
+   log.push(tools[choice][0])
+   if(choice==='guard')a.shield=18
+   if(choice==='heal')a.hp=Math.min(100,a.hp+20)
+   if(choice==='strike')extra=15
+   if(choice==='skill'){extra=power(a);a.cd=4}
+  }
+ }
+ choice=''
+ if(a.cd)a.cd--
+ const absorbed=Math.min(b.shield,hit+extra)
+ b.shield-=absorbed
+ b.hp=Math.max(0,b.hp-hit-extra+absorbed)
+ if(hit)log.push(n+'連傷害 '+(hit+extra)+(absorbed?'（盾擋 '+absorbed+'）':''))
+ if(n>=5){
+  won=gs.filter(g=>g.length>=5).flat()
+  if(b.hp){won.forEach(j=>board[j]=0);won=[];log.push('消線')}
+ }
+ a.xp=Math.min(180,a.xp+10)
+ a.gold+=7
+ if(mines.includes(i)){a.gold+=12;log.push('金礦 +12')}
+ if(level(a)>old){a.gold+=10;log.push('升'+level(a)+'級 +10金'+(level(a)===3?'・解鎖雷擊':[5,7,10].includes(level(a))?'・雷擊強化至 '+power(a):''))}
+ if(!b.hp)result=names[p]+'獲勝！'
+ else if(moves.length>=100)result=a.hp===b.hp?'和棋':names[a.hp>b.hp?p:3-p]+'獲勝！'
+ notes.push(log.join(' '))
+ income=0
+}
+document.addEventListener('visibilitychange',restartClock)
+let nextCoin=0
+function restartClock(){nextCoin=Date.now()+5000}
+setInterval(()=>{
+ if(!arena||result||document.hidden||document.querySelector('dialog[open]')){restartClock();return}
+ if(income<3&&Date.now()>=nextCoin){
+  income++;fighters[1].gold++;fighters[2].gold++;restartClock();hud()
+ }
+},250)
+function newMatch(mode,computer){
+ clearTimeout(timer)
+ arena=mode;ai=computer
+ document.body.classList.toggle('classic',!arena)
+ $('ruleset').textContent=arena?'競技場 ▾':'經典棋 ▾'
+ $('format').value=arena?'arena':'classic'
+ $('reset').lastChild.textContent='重新開始'
+ board.fill(0);moves.length=snapshots.length=0
+ fighters=[null,fresh(),fresh()];notes=[];won=[];choice=result='';income=0
+ restartClock();render()
+}
+function change(mode,computer){
+ if(moves.length&&!over()&&!confirm('將清空目前棋局與本局資源，確定重新開局？'))return false
+ newMatch(mode,computer);return true
+}
+$('ruleset').onclick=()=>$('settings').showModal()
+$('apply').onclick=()=>{
+ const mode=$('format').value==='arena'
+ if(mode===arena||change(mode,ai))$('settings').close()
+}
+$('settings').onclose=()=>$('format').value=arena?'arena':'classic'
+
+function thinking(){return ai&&moves.length%2===1}
+function over(){return arena?!!result:won.length||moves.length===225}
+function line(i,p,[dx,dy]){
+ const group=[i]
+ let open=0
+ for(const s of [-1,1]){
+  let x=i%15,y=Math.floor(i/15)
+  while(true){
+   x+=s*dx;y+=s*dy
+   if(x<0||x>=15||y<0||y>=15) break
+   const j=x+y*15
+   if(board[j]!==p){if(!board[j])open++;break}
+   group.push(j)
+  }
+ }
+ return {group,open}
+}
+function score(i,p){
+ return dirs.reduce((sum,d)=>{
+  const {group,open}=line(i,p,d), n=group.length
+  return sum+(n>=5?1000000:open===2?[0,2,40,1800,50000][n]:open?[0,1,10,150,5000][n]:0)
+ },0)
+}
+function choose(){
+ let best=-Infinity,pick
+ board.forEach((v,i)=>{
+  if(v)return
+  const attack=score(i,2), defend=score(i,1)
+  let value=attack>=1000000?1e9:attack+defend*.95-Math.hypot(i%15-7,Math.floor(i/15)-7)
+  if(arena){
+   const hit=damage(lengthAt(i,2)),bonus={skill:power(fighters[2]),strike:15}[tactic(i)]||0
+   if(hit+bonus>=fighters[1].hp+fighters[1].shield)value+=2e9
+   if(mines.includes(i))value+=5
+   if(hit)value+=hit*30
+  }
+  if(value>best){best=value;pick=i}
+ })
+ return pick
+}
+function play(i){
+ const p=moves.length%2+1
+ snapshots.push(structuredClone({board,fighters,notes,income}))
+ if(arena&&ai&&p===2)choice=tactic(i)
+ board[i]=p;moves.push(i)
+ restartClock()
+ if(arena)resolveBattle(i,p)
+ else
+ won=dirs.flatMap(d=>{const {group}=line(i,p,d);return group.length>=5?group:[]})
+ render()
+ if(!over()&&thinking())timer=setTimeout(()=>play(choose()),650)
+ if(enabled)try{
+  audio??=new AudioContext()
+  if(audio.state==='suspended')audio.resume()
+  const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime
+  o.frequency.value=p===1?520:690
+  g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.001,t+.09)
+  o.connect(g).connect(audio.destination);o.start();o.stop(t+.1)
+ }catch{}
+}
+function render(){
+ const n=moves.length,last=moves[n-1],ready=!over()&&!thinking()
+ $('count').textContent=arena?'第 '+Math.min(100,n+(result?0:1))+' / 100 手':'已落 '+n+' 手'
+ $('turn').textContent=result?result:won.length?names[board[last]]+'獲勝！':over()?'和棋':thinking()?'電腦思考中…':names[n%2+1]+'回合'
+ hud()
+ $('black').textContent=ai?'你・先手':'玩家一'
+ $('white').textContent=ai?'電腦':'玩家二'
+ $('cpu').setAttribute('aria-pressed',ai)
+ $('local').setAttribute('aria-pressed',!ai)
+ $('undo').disabled=!n
+ grid.classList.toggle('ready',ready)
+ grid.classList.toggle('light',n%2===1)
+ document.querySelectorAll('.person').forEach((el,i)=>el.classList.toggle('active',!over()&&i===n%2))
+ cells.forEach((b,i)=>{
+  const x=i%15,y=Math.floor(i/15),v=board[i]
+  b.className=(v?'piece'+(v===2?' white':''):[3,7,11].includes(x)&&[3,7,11].includes(y)&&(x!==7&&y!==7||x===y)?'star':'')+(last===i?' last':'')+(won.includes(i)?' win':'')
+  if(arena&&!v&&mines.includes(i))b.className='mine'
+  if(arena&&!v&&last===i)b.className='cleared'
+  b.setAttribute('aria-label',String.fromCharCode(65+x)+(y+1)+' '+names[v]+(arena&&!v&&mines.includes(i)?' 金礦':''))
+  b.style.cursor=ready&&!v?'pointer':'default'
+ })
+}
+function rewind(k){
+ clearTimeout(timer)
+ while(k--&&moves.length){
+  moves.pop()
+  const prev=snapshots.pop()
+  board.splice(0,225,...prev.board)
+  ;({fighters,notes,income}=prev)
+ }
+ result=choice='';restartClock()
+ won=[];render()
+}
+$('undo').onclick=()=>rewind(ai&&!thinking()?2:1)
+$('reset').onclick=()=>change(arena,ai)
+$('cpu').onclick=()=>{if(!ai){change(arena,true)}}
+$('local').onclick=()=>{if(ai){change(arena,false)}}
+$('sound').onclick=()=>{
+ enabled=!enabled
+ $('sound').setAttribute('aria-pressed',enabled)
+ $('waves').setAttribute('d',enabled?'M16 8q4 4 0 8M19 5q7 7 0 14':'M16 9l6 6m0-6-6 6')
+}
+newMatch(true,true)
+</script>
+</html>
