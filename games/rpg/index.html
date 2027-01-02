@@ -72,6 +72,10 @@
     .hidden {
       display: none !important;
     }
+    #quest-progress { margin-top: 5px; font-size: 11px; line-height: 1.35; color: #e2e8f0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 8px; }
+    #quest-progress span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #altar-extra .choose-prestige { display: block; width: 100%; margin-top: 6px; text-align: left; padding: 8px; }
+    @media (max-width: 600px) { #quest-progress { font-size: 10px; } }
 
     button {
       font-family: inherit;
@@ -1501,9 +1505,10 @@
               <div class="kill-bar-fill" id="bar-kill100"></div>
               <div class="kill-bar-label tabular">
                 <span>🃏 下次三選一抽卡</span>
-                <span id="txt-kill100">0 / 100</span>
+                <span id="txt-kill100">0 / 65</span>
               </div>
             </div>
+            <div id="quest-progress" aria-label="本局任務進度"></div>
           </div>
 
           <!-- Boss Bar (stacked cleanly right under top center bar) -->
@@ -1631,11 +1636,11 @@
           </div>
           <div>
             <strong>🃏 成長型三選一抽卡</strong>
-            首抽 100 殺，之後隨等級與時間平滑提高抽卡擊殺門檻，避免頻繁打斷節奏；磁鐵卡還可自動吸取寶箱！
+            首抽 65 殺，後續門檻最高 210 殺；每4抽史詩保底（仍有未滿高階卡）。磁鐵卡可吸取寶箱！
           </div>
           <div>
             <strong>🎁 寶箱與智慧自動篩選</strong>
-            開箱若比身上同部位裝備低 <strong>2 階以上</strong>會直接自動分解換金幣與回血回魔，不再為垃圾裝中斷！
+            開箱若比身上同部位裝備低 <strong>2 階以上</strong>會直接自動分解換金幣與回血回魔。<br><strong>⚠ 星蝕落點</strong>：普通5分鐘後出現紅圈，提前1.8秒提示。被命中會損失部分最大血量，8秒治療下降90%；走位或閃現離開即可避免。
           </div>
         </div>
 
@@ -1691,7 +1696,7 @@
           <div class="record-strip tabular" id="start-records">
             <span>最高擊殺：<strong id="rec-kills">0</strong></span>
             <span>最長存活：<strong id="rec-time">00:00</strong></span>
-            <span>✨ 星塵：<strong id="rec-dust">0</strong></span>
+            <span>✨ 星塵：<strong id="rec-dust">0</strong></span><span id="rec-trial" aria-live="polite"></span>
           </div>
           <div class="start-footer-btns" style="display:flex; gap:8px; flex-wrap:wrap;">
             <button class="secondary-btn" id="btn-open-leaderboard">🏆 排行榜</button>
@@ -1768,7 +1773,7 @@
         <div class="modal-header">
           <div>
             <h2 class="modal-title" id="altar-title">✨ 星界祭壇 — 局外永久成長</h2>
-            <p class="modal-subtitle">消耗每局累積的「星塵」永久提升角色基礎能力，讓之後每一局更強大。</p>
+            <p class="modal-subtitle">星塵永久保留；六類祭壇前 3 級完整加成，之後每級為 55% 效果。另可鍛造初始武器或達標後自願轉生。</p>
           </div>
           <div style="display:flex; align-items:center; gap:10px;">
             <span class="gold-chip tabular" style="font-size:15px;" id="altar-dust-txt">✨ 星塵：0</span>
@@ -1776,6 +1781,7 @@
           </div>
         </div>
         <div class="shop-grid" id="altar-grid"></div>
+        <div class="shop-grid" id="altar-extra"></div>
         <div class="modal-actions" style="justify-content: space-between;">
           <button class="danger-btn" id="btn-reset-save">清除本機存檔</button>
           <button class="primary-btn" id="btn-altar-start">▶ 帶著強化開始戰鬥</button>
@@ -1877,7 +1883,8 @@
         lastDifficulty: 'normal',
         lastPlayerName: '',
         leaderboard: [],
-        meta: { hp: 0, atk: 0, mag: 0, agi: 0, def: 0, luck: 0 }
+        version: 2, prestige: { count: 0, path: 'none' }, forge: 0, trialEnabled: false, bestTrial: 0,
+        achievements: {}, meta: { hp: 0, atk: 0, mag: 0, agi: 0, def: 0, luck: 0 }
       };
 
       function loadSave() {
@@ -1885,11 +1892,20 @@
           const raw = localStorage.getItem(SAVE_KEY);
           if (!raw) return structuredClone(DEFAULT_SAVE);
           const parsed = JSON.parse(raw);
+          const safe = (v, max = Number.MAX_SAFE_INTEGER) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(max, Math.floor(Number(v)))) : 0;
           return {
             ...DEFAULT_SAVE,
             ...parsed,
+            version: 2,
+            dust: safe(parsed.dust),
+            bestKills: safe(parsed.bestKills), bestTime: safe(parsed.bestTime),
+            totalRuns: safe(parsed.totalRuns),
+            forge: safe(parsed.forge, 50),
+            trialEnabled: parsed.trialEnabled === true, bestTrial: safe(parsed.bestTrial, 100000),
+            prestige: { count: safe(parsed.prestige?.count, 100000), path: ['none','blade','arcane','warden'].includes(parsed.prestige?.path) ? parsed.prestige.path : 'none' },
+            achievements: Object.fromEntries(['boss','survive','kills','elite','gear','build'].map(k => [k, safe(parsed.achievements?.[k], 1000000)])),
             leaderboard: Array.isArray(parsed.leaderboard) ? parsed.leaderboard : [],
-            meta: { ...DEFAULT_SAVE.meta, ...(parsed.meta || {}) }
+            meta: Object.fromEntries(Object.entries(DEFAULT_SAVE.meta).map(([k]) => [k, safe(parsed.meta?.[k], k === 'luck' ? 8 : 10)]))
           };
         } catch {
           return structuredClone(DEFAULT_SAVE);
@@ -1905,13 +1921,33 @@
       let saveData = loadSave();
 
       const META_UPGRADES = [
-        { id: 'hp',   name: '生命湧泉', icon: '♥', desc: '每級永久 +25 最大血量、+0.4 秒回血', baseCost: 30, stepCost: 25, maxLv: 10 },
-        { id: 'atk',  name: '鋒刃鍛造', icon: '⚔️', desc: '每級永久 +4 基礎攻擊（強化近戰/遠程/攻速）', baseCost: 30, stepCost: 25, maxLv: 10 },
-        { id: 'mag',  name: '奧術共鳴', icon: '🔮', desc: '每級永久 +4 基礎魔法、+10 魔力上限', baseCost: 30, stepCost: 25, maxLv: 10 },
-        { id: 'agi',  name: '疾風步伐', icon: '⚡', desc: '每級永久 +3 敏捷（提升攻速、暴擊與移速）', baseCost: 35, stepCost: 30, maxLv: 10 },
-        { id: 'def',  name: '星輝鎧甲', icon: '🛡️', desc: '每級永久 +3 防禦（顯著降低受到傷害）', baseCost: 30, stepCost: 25, maxLv: 10 },
-        { id: 'luck', name: '秘寶直覺', icon: '🎁', desc: '每級永久 +18% 寶箱掉落率與稀有裝備權重', baseCost: 40, stepCost: 35, maxLv: 8 }
+        { id: 'hp',   name: '生命湧泉', icon: '♥', desc: '前3級每級+35血量、+0.5/秒回血；後續每級效果55%', baseCost: 30, stepCost: 25, maxLv: 10 },
+        { id: 'atk',  name: '鋒刃鍛造', icon: '⚔️', desc: '前3級每級+4基礎攻擊；後續每級效果55%', baseCost: 30, stepCost: 25, maxLv: 10 },
+        { id: 'mag',  name: '奧術共鳴', icon: '🔮', desc: '前3級每級+4魔法、+12魔力；後續每級效果55%', baseCost: 30, stepCost: 25, maxLv: 10 },
+        { id: 'agi',  name: '疾風步伐', icon: '⚡', desc: '前3級每級+3敏捷；後續每級效果55%', baseCost: 35, stepCost: 30, maxLv: 10 },
+        { id: 'def',  name: '星輝鎧甲', icon: '🛡️', desc: '前3級每級+3防禦；後續每級效果55%', baseCost: 30, stepCost: 25, maxLv: 10 },
+        { id: 'luck', name: '秘寶直覺', icon: '🎁', desc: '前3級每級+18%掉寶幸運；後續每級效果55%', baseCost: 40, stepCost: 35, maxLv: 8 }
       ];
+      const BALANCE = Object.freeze({
+        firstDraft: 65, draftMax: 210, enemyCap: 120, bulletCap: 180,
+        reductionCap: 0.58, magicReductionCap: 0.52, evasionCap: 0.22,
+        regenCap: 16, killHealCap: 4, bossWarning: 8
+      });
+      const PRESTIGE_PATHS = {
+        blade: ['⚔️ 獵鋒', '首次菁英／首領增傷 +8%，往後對數遞減；擊殺回血 -20%'],
+        arcane: ['🔮 奧流', '技能冷卻最多 -20%，另有小額魔法成長；最大血量 -8%'],
+        warden: ['🛡️ 守望', '魔法減傷最多 +12.5%，另有小額血量成長；攻速 -8%']
+      };
+      function prestigeCost() { return Math.round(300 + 160 * saveData.prestige.count + 45 * saveData.prestige.count ** 1.4); }
+      function forgeCost() { return Math.round(90 + 55 * saveData.forge + 18 * saveData.forge ** 1.35); }
+      function prestigeReady() { return saveData.bestTime >= 300 && (saveData.achievements.boss || 0) >= 1 && saveData.prestige.count < 100000; }
+      const trialRank = () => saveData.trialEnabled ? saveData.prestige.count : 0;
+      const trialAttack = rank => 1 + 0.15 * Math.log1p(rank);
+      const trialReward = rank => 1 + 0.20 * Math.log1p(rank);
+      function spendDust(cost, action) {
+        if (!Number.isFinite(cost) || cost < 0 || saveData.dust < cost) return false;
+        saveData.dust -= cost; action(); persistSave(); renderAltarModal(); refreshStartRecords(); return true;
+      }
 
       // ============================================================
       // 2. WEB AUDIO PROCEDURAL SOUND ENGINE (Zero external files)
@@ -2076,8 +2112,17 @@
         cdr:       { label: '技能冷卻減免', suffix: '%', fmt: v => `+${Math.round(v * 100)}%` },
         luck:      { label: '掉寶幸運', suffix: '%', fmt: v => `+${Math.round(v * 100)}%` },
         lifesteal: { label: '擊殺回血', suffix: '', fmt: v => `+${v.toFixed(1)}` },
-        bossDmg:   { label: '菁英/首領增傷', suffix: '%', fmt: v => `+${Math.round(v * 100)}%` }
+        bossDmg:   { label: '菁英/首領增傷', suffix: '%', fmt: v => `+${Math.round(v * 100)}%` },
+        move: { label: '移動速度', fmt: v => `+${Math.round(v * 100)}%` },
+        haste: { label: '攻擊速度', fmt: v => `+${Math.round(v * 100)}%` },
+        ward: { label: '魔法減傷', fmt: v => `+${Math.round(v * 100)}%` },
+        guard: { label: '物理減傷', fmt: v => `+${Math.round(v * 100)}%` },
+        ignite: { label: '灼燒加成', fmt: v => `+${Math.round(v * 100)}%` },
+        chill: { label: '冰緩加成', fmt: v => `+${Math.round(v * 100)}%` },
+        execute: { label: '普通怪處決門檻', fmt: v => `+${Math.round(v * 100)}%` },
+        magnet: { label: '拾取範圍', fmt: v => `+${Math.round(v * 100)}%` }
       };
+      const SPECIAL_AFFIXES = ['move','haste','ward','guard','ignite','chill','execute','magnet'];
 
       // 20 Distinct Build-Defining Cards for the 100-Kill 3-Pick Draft
       const CARD_POOL = [
@@ -2119,7 +2164,7 @@
         {
           id: 'vampiric_thirst', name: '嗜血戰意', icon: '🩸', category: '續航生存', rarity: 'rare', maxLv: 5,
           desc: () => `每擊殺 1 隻怪回復 +1.8 HP，最大血量 +35，並立即回復 30% 血量。`,
-          apply: (p) => { p.mods.lifesteal += 1.8; p.bonus.hp += 35; p.hp = Math.min(getStats().maxHp, p.hp + getStats().maxHp * 0.3); }
+          apply: (p) => { p.mods.lifesteal += 1.8; p.bonus.hp += 35; restoreHp(getStats().maxHp * 0.3); }
         },
         {
           id: 'aegis_bastion', name: '聖盾反傷', icon: '🛡️', category: '防禦反制', rarity: 'rare', maxLv: 5,
@@ -2167,7 +2212,7 @@
         {
           id: 'fortress_heart', name: '泰坦之心', icon: '❤️', category: '生存防禦', rarity: 'common', maxLv: 6,
           desc: () => `最大血量 +65、防禦 DEF +5、每秒回血 +1.8，立即回復 45% 血量。`,
-          apply: (p) => { p.bonus.hp += 65; p.bonus.def += 5; p.mods.hpRegen += 1.8; p.hp = Math.min(getStats().maxHp, p.hp + getStats().maxHp * 0.45); }
+          apply: (p) => { p.bonus.hp += 65; p.bonus.def += 5; p.mods.hpRegen += 1.8; restoreHp(getStats().maxHp * 0.45); }
         },
         {
           id: 'magnet_wisdom', name: '星能磁場', icon: '🧲', category: '磁吸尋寶', rarity: 'common', maxLv: 4,
@@ -2219,13 +2264,13 @@
       let lbReturnModal = 'start';
 
       function calcNextDraftStep(draftNum, level, elapsedSec) {
-        if (draftNum <= 0) return 100;
-        const mins = Math.floor(elapsedSec / 60);
-        return Math.round(100 + draftNum * 45 + level * 12 + mins * 25);
+        if (draftNum <= 0) return BALANCE.firstDraft;
+        return Math.min(BALANCE.draftMax, Math.round(85 + draftNum * 17 + Math.min(45, level * 2)));
       }
 
       function createNewGame(startStyle) {
         const m = saveData.meta;
+        const lasting = n => n <= 3 ? n : 3 + (n - 3) * 0.55;
         const p = {
           wx: 0, wy: 0,
           vx: 0, vy: 0,
@@ -2241,18 +2286,18 @@
           gold: 25,
           kills: 0,
           draftBaseKills: 0,
-          draftStepKills: 100,
-          nextDraftKills: 100,
+          draftStepKills: BALANCE.firstDraft,
+          nextDraftKills: BALANCE.firstDraft,
           draftCount: 0,
-          rerollsLeft: 1,
-          chestsOpened: 0,
+          rerollsLeft: 1, rerollsUsed: 0,
+          chestsOpened: 0, eliteKills: 0, bossKills: 0, questClaimed: {},
           chestDustEarned: 0,
           autoSalvaged: 0,
           killsSinceChest: 0,
-          hp: 320 + m.hp * 35,
-          mp: 120 + m.mag * 12,
+          hp: 320 + lasting(m.hp) * 35,
+          mp: 120 + lasting(m.mag) * 12,
           shield: 0,
-          shieldTimer: 0,
+          shieldTimer: 0, recoveryBlockedUntil: 0, killHealBudget: 6,
           invuln: 0,
           dashTimer: 0,
           dashDirX: 1,
@@ -2262,16 +2307,16 @@
           meteorTimer: 2.5,
           orbitAngle: 0,
           base: {
-            hp: 320 + m.hp * 35,
-            mp: 120 + m.mag * 12,
-            atk: 24 + m.atk * 4,
-            mag: 20 + m.mag * 4,
-            agi: 10 + m.agi * 3,
-            def: 12 + m.def * 3
+            hp: 320 + lasting(m.hp) * 35,
+            mp: 120 + lasting(m.mag) * 12,
+            atk: 24 + lasting(m.atk) * 4,
+            mag: 20 + lasting(m.mag) * 4,
+            agi: 10 + lasting(m.agi) * 3,
+            def: 12 + lasting(m.def) * 3
           },
           bonus: { hp: 0, mp: 0, atk: 0, mag: 0, agi: 0, def: 0 },
           mods: {
-            hpRegen: 2.0 + m.hp * 0.5,
+            hpRegen: 2.0 + lasting(m.hp) * 0.5,
             mpRegen: 5.8,
             critChance: 0.08,
             critMult: 1.75,
@@ -2279,7 +2324,7 @@
             moveSpeedBonus: 0,
             knockbackBonus: 0,
             cdr: 0,
-            luck: m.luck * 0.18,
+            luck: lasting(m.luck) * 0.18,
             lifesteal: 0,
             mpOnKill: 0.8,
             bossDmg: 0,
@@ -2306,11 +2351,12 @@
           running: true,
           paused: false,
           gameOver: false,
-          difficulty: selectedDifficulty,
+          difficulty: selectedDifficulty, trialRank: trialRank(),
           elapsed: 0,
           spawnTimer: 0.35,
           nextBossTime: 75,
-          bossCount: 0,
+          bossCount: 0, bossWarned: false,
+          nextHazard: ({easy:420,normal:300,hard:240,nightmare:180})[selectedDifficulty] || 300, hazard: null,
           shake: 0,
           player: p,
           enemies: [],
@@ -2323,14 +2369,14 @@
           floatTexts: [],
           gems: [],
           chests: [],
-          draftQueue: 0,
+          draftQueue: 0, nextDraftAllowed: 0,
           shopUpgrades: 0
         };
 
         // Starter gear so player sees equipment immediately
         p.equip.weapon = {
           name: '見習星鋼武器', slot: 'weapon', rarity: 'common', level: 1,
-          stats: { atk: 4, mag: 3 }
+          stats: { atk: 4 + Math.round(2 * Math.sqrt(saveData.forge)), mag: 3 + Math.round(2 * Math.sqrt(saveData.forge)) }
         };
 
         // Spawn a calm welcoming ring of early monsters
@@ -2342,7 +2388,7 @@
       // Compute full derived RPG stats from base + level + bonus + equipment + active buffs
       function getStats() {
         const p = state.player;
-        const eq = { hp: 0, mp: 0, atk: 0, mag: 0, agi: 0, def: 0, crit: 0, cdr: 0, luck: 0, lifesteal: 0, bossDmg: 0 };
+        const eq = { hp: 0, mp: 0, atk: 0, mag: 0, agi: 0, def: 0, crit: 0, cdr: 0, luck: 0, lifesteal: 0, bossDmg: 0, move: 0, haste: 0, ward: 0, guard: 0, ignite: 0, chill: 0, execute: 0, magnet: 0 };
         for (const slot of Object.keys(p.equip)) {
           const item = p.equip[slot];
           if (!item) continue;
@@ -2351,41 +2397,43 @@
           }
         }
         const lv = p.level - 1;
-        const maxHp = Math.round(p.base.hp + lv * 28 + p.bonus.hp + eq.hp);
+        const path = saveData.prestige.path;
+        const prestigePower = Math.log1p(saveData.prestige.count) / Math.LN2;
+        const maxHp = Math.round((p.base.hp + lv * 28 + p.bonus.hp + eq.hp + (path === 'warden' ? 10 * Math.sqrt(saveData.prestige.count) : 0)) * (path === 'arcane' ? 0.92 : 1));
         const maxMp = Math.round(p.base.mp + lv * 9 + p.bonus.mp + eq.mp);
         const atk = Math.round(p.base.atk + lv * 3.5 + p.bonus.atk + eq.atk);
-        const mag = Math.round(p.base.mag + lv * 3.0 + p.bonus.mag + eq.mag);
+        const mag = Math.round(p.base.mag + lv * 3.0 + p.bonus.mag + eq.mag + (path === 'arcane' ? 2 * Math.sqrt(saveData.prestige.count) : 0));
         const agi = Math.round(p.base.agi + lv * 1.5 + p.bonus.agi + eq.agi);
         const def = Math.round(p.base.def + lv * 1.8 + p.bonus.def + eq.def);
         const mDef = Math.round(def * 0.55 + mag * 0.45);
 
-        const defReduction = def / (def + 40);
-        const mDefReduction = mDef / (mDef + 40);
+        const defReduction = Math.min(BALANCE.reductionCap, def / (def + 65) + eq.guard);
+        const mDefReduction = Math.min(BALANCE.magicReductionCap, mDef / (mDef + 70) + eq.ward + (path === 'warden' ? 0.05 * prestigePower : 0));
         const overdriveBoost = p.overdriveTimer > 0 ? 0.40 : 0;
-        const atkSpeedMult = 1 + agi * 0.009 + p.mods.atkSpeedBonus + overdriveBoost;
-        const moveSpeed = Math.min(245, (138 + agi * 1.05) * (1 + p.mods.moveSpeedBonus));
+        const atkSpeedMult = (1 + agi * 0.009 + p.mods.atkSpeedBonus + overdriveBoost + eq.haste) * (path === 'warden' ? 0.92 : 1);
+        const moveSpeed = Math.min(265, (138 + agi * 1.05) * (1 + p.mods.moveSpeedBonus + eq.move));
         const critChance = Math.min(0.85, p.mods.critChance + agi * 0.004 + eq.crit + (p.overdriveTimer > 0 ? 0.28 : 0));
         const critMult = p.mods.critMult;
-        const cdr = Math.min(0.55, p.mods.cdr + eq.cdr);
+        const cdr = Math.min(0.55, p.mods.cdr + eq.cdr + (path === 'arcane' ? Math.min(0.20, 0.08 * prestigePower) : 0));
         const luck = p.mods.luck + eq.luck;
         const lifesteal = p.mods.lifesteal + eq.lifesteal;
-        const bossDmg = p.mods.bossDmg + eq.bossDmg;
-        const pickupRadius = 110 * (1 + p.mods.pickupBonus);
+        const bossDmg = p.mods.bossDmg + eq.bossDmg + (path === 'blade' ? 0.08 * prestigePower : 0);
+        const pickupRadius = 110 * (1 + p.mods.pickupBonus + eq.magnet);
         const chestMagnetRadius = p.mods.magnetChest > 0
           ? pickupRadius * (1.45 + p.mods.magnetChest * 0.35)
           : 72;
-        const evasion = Math.min(0.32, agi * 0.003);
+        const evasion = Math.min(BALANCE.evasionCap, agi * 0.002);
 
         return {
           maxHp, maxMp, atk, mag, agi, def, mDef, defReduction, mDefReduction,
           atkSpeedMult, moveSpeed, critChance, critMult,
-          cdr, luck, lifesteal, bossDmg, pickupRadius, chestMagnetRadius, evasion
+          cdr, luck, lifesteal, bossDmg, pickupRadius, chestMagnetRadius, evasion, ignite: eq.ignite, chill: eq.chill, execute: eq.execute
         };
       }
 
       function getMonsterHpMultiplier() {
         const mins = state ? state.elapsed / 60 : 0;
-        return 1 + mins * 0.68 + Math.pow(mins, 1.55) * 0.32;
+        return 1 + mins * 0.48 + Math.pow(mins, 1.23) * 0.18;
       }
 
       // ============================================================
@@ -2638,8 +2686,9 @@
         };
 
         const tpl = templates[type] || templates.slime;
-        const maxHp = Math.round(tpl.baseHp * hpMult);
-        const timeAtkScale = 1 + state.elapsed / 300;
+        const eliteScale = tpl.isBoss ? 1 + Math.min(1.5, Math.max(0, state.elapsed - 180) / 900) : 1;
+        const maxHp = Math.round(tpl.baseHp * (tpl.isBoss ? Math.sqrt(hpMult) : hpMult) * eliteScale);
+        const timeAtkScale = (1 + state.elapsed / 360 + (tpl.isBoss || tpl.ranged ? Math.max(0, state.elapsed - 180) / 340 : 0)) * (state.elapsed >= 180 ? trialAttack(state.trialRank || 0) : 1);
         const timeDefScale = 1 + state.elapsed / 360;
         const pAtk = Math.max(2, Math.round(tpl.pAtk * diff.pAtk * timeAtkScale));
         const mAtk = tpl.mAtk > 0 ? Math.max(2, Math.round(tpl.mAtk * diff.mAtk * timeAtkScale)) : 0;
@@ -2678,11 +2727,12 @@
           burnTimer: 0,
           burnDps: 0,
           burnTick: 0,
-          touchCd: 0
+          touchCd: 0, telegraph: 0
         });
       }
 
       function spawnChest(wx, wy, minRarity = 'common') {
+        if (state.chests.length >= 30) state.chests.shift();
         state.chests.push({
           wx, wy,
           minRarity,
@@ -2743,6 +2793,8 @@
           const ex = extras[Math.floor(Math.random() * extras.length)];
           stats[ex] = (stats[ex] || 0) + Math.round((ex === 'hp' ? 18 : 3.5) * tierScale);
         }
+        const affix = SPECIAL_AFFIXES[Math.floor(Math.random() * SPECIAL_AFFIXES.length)];
+        stats[affix] = +(0.045 + rar.rank * 0.025).toFixed(3);
 
         return {
           name: `${prefixes[rarityId]}・${tpl.base}`,
@@ -2785,7 +2837,7 @@
         const rawDef = opts.isMagic ? (enemy.mDef || 0) : (enemy.pDef || 0);
         const penRatio = Math.min(0.65, (p.cards.armor_breaker || 0) * 0.16);
         const effDef = rawDef * (1 - penRatio);
-        const defMit = Math.min(0.82, effDef / (effDef + 55));
+        const defMit = Math.min(0.68, effDef / (effDef + 70));
         dmg *= (1 - defMit);
 
         if (enemy.isElite || enemy.isBoss || enemy.armored) {
@@ -2813,25 +2865,25 @@
         // Card Procs (on primary attacks)
         if (opts.allowProcs) {
           // Frost Bite
-          if (p.mods.frostLv > 0) {
+          if (p.mods.frostLv > 0 || st.chill > 0) {
             enemy.slowTimer = 2.5;
-            enemy.slowAmt = Math.min(0.65, 0.28 + p.mods.frostLv * 0.08);
+            enemy.slowAmt = Math.min(0.65, 0.28 + p.mods.frostLv * 0.08 + st.chill);
             if (!enemy.isBoss && Math.random() < (0.10 + p.mods.frostLv * 0.05)) {
               enemy.freezeTimer = 1.25;
               spawnParticles(enemy.wx, enemy.wy, '#bae6fd', 5, 80);
             }
           }
           // Burn Embers
-          if (p.mods.burnLv > 0) {
+          if (p.mods.burnLv > 0 || st.ignite > 0) {
             enemy.burnTimer = 3.0;
-            enemy.burnDps = (st.mag * 0.45 + enemy.maxHp * 0.03) * p.mods.burnLv;
+            enemy.burnDps = (st.mag * 0.45 + enemy.maxHp * 0.018) * (p.mods.burnLv + st.ignite * 2);
           }
           // Chain Lightning
           if (p.mods.chainLv > 0 && Math.random() < (0.22 + p.mods.chainLv * 0.08)) {
             triggerChainLightning(enemy, 2 + p.mods.chainLv, Math.round(st.mag * (0.85 + p.mods.chainLv * 0.25)));
           }
           // Execute
-          if (p.mods.executeLv > 0 && !enemy.isBoss && enemy.hp > 0 && enemy.hp / enemy.maxHp < (0.16 + p.mods.executeLv * 0.04)) {
+        if ((p.mods.executeLv > 0 || st.execute > 0) && !enemy.isBoss && enemy.hp > 0 && enemy.hp / enemy.maxHp < (0.16 + p.mods.executeLv * 0.04 + st.execute)) {
             enemy.hp = 0;
             addFloatText(enemy.wx, enemy.wy - 18, '☠️ 處決!', '#f43f5e', 15);
             spawnParticles(enemy.wx, enemy.wy, '#fb7185', 10, 170);
@@ -2877,6 +2929,24 @@
         }
       }
 
+      const RUN_QUESTS = [
+        { id: 'survive', name: '生存 5 分鐘', target: 300, progress: () => state.elapsed, reward: 45 },
+        { id: 'kills', name: '擊殺 120 隻', target: 120, progress: () => state.player.kills, reward: 35 },
+        { id: 'elite', name: '擊敗 2 名菁英或首領', target: 2, progress: () => state.player.eliteKills, reward: 55 },
+        { id: 'gear', name: '開啟 3 個裝備寶箱', target: 3, progress: () => state.player.chestsOpened, reward: 40 },
+        { id: 'build', name: '同局選取 4 種流派卡', target: 4, progress: () => Object.keys(state.player.cards).length, reward: 50 }
+      ];
+      function checkRunQuests() {
+        if (!state || state.gameOver) return;
+        for (const q of RUN_QUESTS) {
+          if (state.player.questClaimed[q.id] || q.progress() < q.target) continue;
+          state.player.questClaimed[q.id] = true;
+          saveData.dust += q.reward;
+          saveData.achievements[q.id] = (Number(saveData.achievements[q.id]) || 0) + 1;
+          persistSave();
+          showToast(`📜 ${q.name} 完成：+${q.reward} 星塵（自動領取）`);
+        }
+      }
       function onEnemyKilled(enemy) {
         const p = state.player;
         const st = getStats();
@@ -2886,10 +2956,16 @@
         spawnParticles(enemy.wx, enemy.wy, enemy.color, enemy.isBoss ? 24 : 7, enemy.isBoss ? 220 : 120);
 
         // Lifesteal & MP on kill
-        if (st.lifesteal > 0) p.hp = Math.min(st.maxHp, p.hp + st.lifesteal);
+        if (st.lifesteal > 0) { const heal = Math.min(p.killHealBudget, BALANCE.killHealCap, st.lifesteal) * (saveData.prestige.path === 'blade' ? 0.8 : 1); p.killHealBudget = Math.max(0,p.killHealBudget-heal); restoreHp(heal); }
+        if (enemy.isBoss) {
+          p.eliteKills += 1;
+          if (enemy.type === 'boss') { p.bossKills += 1; saveData.achievements.boss = Math.max(1, Number(saveData.achievements.boss) || 0); persistSave(); }
+        }
+        checkRunQuests();
         if (p.mods.mpOnKill > 0) p.mp = Math.min(st.maxMp, p.mp + p.mods.mpOnKill);
 
         // Drop XP & Gold gem
+        if (state.gems.length >= 240) state.gems.shift();
         state.gems.push({
           wx: enemy.wx,
           wy: enemy.wy,
@@ -2931,7 +3007,7 @@
           p.level += 1;
           p.xpNext = Math.round(45 + p.level * 28 + Math.pow(p.level, 1.45) * 10);
           const st = getStats();
-          p.hp = Math.min(st.maxHp, p.hp + Math.round(st.maxHp * 0.22));
+          restoreHp(Math.round(st.maxHp * (state.elapsed >= 300 ? .10 : .22)));
           p.mp = Math.min(st.maxMp, p.mp + Math.round(st.maxMp * 0.25));
           AudioFX.levelUp();
           addFloatText(p.wx, p.wy - 34, `⬆ LV.${p.level} 成長升級!`, '#34d399', 17);
@@ -3123,6 +3199,43 @@
         }
       }
 
+      function restoreHp(amount) {
+        const p = state.player;
+        const mult = state.elapsed < p.recoveryBlockedUntil ? 0.10 : 1;
+        p.hp = Math.min(getStats().maxHp, p.hp + Math.max(0,amount) * mult);
+      }
+      function updateLateHazard(dt) {
+        const p = state.player;
+        if (state.hazard) {
+          const h = state.hazard; h.life -= dt;
+          if (h.life <= 0) {
+            state.hazard = null;
+            const inZone = Math.hypot(p.wx - h.wx,p.wy - h.wy) <= h.radius + 12;
+            state.zones.push({wx:h.wx,wy:h.wy,radius:h.radius,life:0.35,maxLife:0.35,color:'#fb7185',ringOnly:false});
+            spawnParticles(h.wx,h.wy,'#fb7185',15,170);
+            if (inZone) {
+              // A clearly telegraphed ground hazard, not an unavoidable stat check.
+              const frac = ({easy:.18,normal:.28,hard:.32,nightmare:.36})[state.difficulty] || .28;
+              const damage = Math.round(getStats().maxHp * Math.min(.48, frac + Math.max(0,state.elapsed-300)/12000));
+              p.hp = Math.max(0,p.hp-damage);
+              p.recoveryBlockedUntil = state.elapsed + 8;
+              p.killHealBudget = 0;
+              addFloatText(p.wx,p.wy-32,'-'+damage+' 灼傷','#fb7185',18);
+              showToast('🔥 星蝕灼傷：8秒內治療效果下降90%！');
+              state.shake = Math.max(state.shake,8); AudioFX.hurt();
+              if (p.hp <= 0) { triggerGameOver(); return true; }
+            }
+          }
+        } else if (state.elapsed >= state.nextHazard) {
+          const early = state.elapsed < state.nextHazard + dt && state.elapsed < 430;
+          const radius = 108 + Math.min(25,Math.max(0,state.elapsed-300)/60);
+          state.hazard = {wx:p.wx,wy:p.wy,radius,life:1.8,maxLife:1.8};
+          state.nextHazard = state.elapsed + Math.max(7.5,14 - state.elapsed/180);
+          if (early) showToast('⚠️ 星蝕落點：離開紅圈，避免灼傷！');
+        }
+        return false;
+      }
+
       function damagePlayer(rawDmg, dmgType = 'physical') {
         const p = state.player;
         if (p.invuln > 0) return;
@@ -3186,7 +3299,8 @@
         if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
 
         // Passive Regen & Timers
-        p.hp = Math.min(st.maxHp, p.hp + p.mods.hpRegen * dt);
+        p.killHealBudget = Math.min(6,p.killHealBudget + 6*dt); restoreHp(Math.min(BALANCE.regenCap, p.mods.hpRegen) * dt);
+        checkRunQuests();
         p.mp = Math.min(st.maxMp, p.mp + (p.mods.mpRegen + st.mag * 0.08) * dt);
         if (p.invuln > 0) p.invuln -= dt;
         if (p.overdriveTimer > 0) p.overdriveTimer -= dt;
@@ -3230,6 +3344,7 @@
           }
         }
 
+        if (updateLateHazard(dt)) return;
         // Primary Attack (auto-attacks when autoAim is ON)
         p.attackCooldown -= dt;
         if (p.attackCooldown <= 0) {
@@ -3308,11 +3423,12 @@
 
         // Dynamic Monster Spawner (Calm, steady pacing with escalating threat)
         state.spawnTimer -= dt;
-        const maxEnemies = Math.min(120, 28 + Math.floor(state.elapsed * 0.36));
+        const maxEnemies = Math.min(BALANCE.enemyCap, 28 + Math.floor(state.elapsed * 0.36));
         if (state.spawnTimer <= 0 && state.enemies.length < maxEnemies) {
           const mins = state.elapsed / 60;
-          const packSize = 2 + Math.floor(Math.min(4, 0.8 + mins * 0.95));
-          for (let i = 0; i < packSize; i++) {
+          const surge = Math.floor(state.elapsed / 45) % 3 === 2;
+          const packSize = Math.min(8, 2 + Math.floor(Math.min(4, 0.8 + mins * 0.95)) + (surge ? 2 : 0));
+          for (let i = 0; i < packSize && state.enemies.length < maxEnemies; i++) {
             const roll = Math.random();
             let type = 'slime';
             if (state.elapsed > 85 && roll < 0.14) type = 'mage';
@@ -3320,16 +3436,21 @@
             else if (state.elapsed > 22 && roll < 0.58) type = 'goblin';
             spawnMonster(type);
           }
-          state.spawnTimer = Math.max(0.42, 1.15 - mins * 0.14);
+          state.spawnTimer = Math.max(0.42, 1.15 - mins * 0.14) * (surge ? 0.78 : 1);
         }
 
         // Timed Elite / Boss Spawner
+        if (!state.bossWarned && state.elapsed >= state.nextBossTime - BALANCE.bossWarning) {
+          state.bossWarned = true;
+          showToast('🚨 首領即將降臨：預留閃現與走位空間！');
+        }
         if (state.elapsed >= state.nextBossTime) {
           state.bossCount += 1;
           const isMajorBoss = state.bossCount % 2 === 0;
           spawnMonster(isMajorBoss ? 'boss' : 'elite');
           showToast(isMajorBoss ? '🚨 警告：星界災厄巨獸降臨！' : '⚠️ 菁英首領現身！擊殺必掉高階寶箱！');
           state.nextBossTime += 75;
+          state.bossWarned = false;
         }
 
         // Update Projectiles
@@ -3470,12 +3591,19 @@
             // Ranged / Boss firing
             if (e.ranged || e.isBoss) {
               e.shootCd -= dt;
-              if (e.shootCd <= 0 && dist < 440) {
+              if (e.shootCd <= 0 && dist < 440 && !e.telegraph) {
+                e.telegraph = e.isBoss ? 0.85 : 0.42;
+                e.shootCd = 0;
+              }
+              if (e.telegraph > 0) {
+                e.telegraph -= dt;
+                if (e.telegraph > 0 || dist >= 520) continue;
                 e.shootCd = e.type === 'boss' ? 1.8 : 2.5;
                 const a = Math.atan2(dy, dx);
                 const shots = e.type === 'boss' ? 5 : e.isElite ? 3 : 1;
                 for (let s = 0; s < shots; s++) {
                   const sa = a + (s - (shots - 1) / 2) * 0.28;
+                  if (state.enemyBullets.length >= BALANCE.bulletCap) break;
                   state.enemyBullets.push({
                     wx: e.wx, wy: e.wy,
                     vx: Math.cos(sa) * 165, vy: Math.sin(sa) * 165,
@@ -3545,6 +3673,7 @@
           if (d < 40) {
             state.chests.splice(i, 1);
             p.chestsOpened += 1;
+            checkRunQuests();
             const openedModal = openChestModal(c.minRarity, false, true);
             if (openedModal) return;
           }
@@ -3575,7 +3704,7 @@
         }
 
         // Trigger queued 100-kill Draft Modal safely!
-        if (state.draftQueue > 0 && !activeModal) {
+        if (state.draftQueue > 0 && state.elapsed >= state.nextDraftAllowed && !activeModal) {
           state.draftQueue -= 1;
           openDraftModal();
         }
@@ -3653,6 +3782,14 @@
           ctx.restore();
         }
 
+        // Hazard warning: actual fixed world-space circle, shrinking timer indicator.
+        if (state.hazard) {
+          const h=state.hazard, x=sx(h.wx), y=sy(h.wy);
+          ctx.save();ctx.fillStyle='rgba(239,68,68,.30)';ctx.beginPath();ctx.arc(x,y,h.radius,0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='#fca5a5';ctx.lineWidth=4;ctx.setLineDash([10,6]);ctx.stroke();ctx.setLineDash([]);
+          ctx.strokeStyle='#ef4444';ctx.lineWidth=6;ctx.beginPath();ctx.arc(x,y,h.radius,-Math.PI/2,-Math.PI/2+Math.PI*2*(h.life/h.maxLife));ctx.stroke();
+          ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText('⚠ 離開紅圈 '+Math.max(0,h.life).toFixed(1)+'s',x,y);ctx.restore();
+        }
         // 3. Gems (XP / Gold)
         for (const g of state.gems) {
           const x = sx(g.wx), y = sy(g.wy);
@@ -3750,6 +3887,13 @@
           ctx.stroke();
 
           // Eyes for readability & personality
+          if (e.telegraph > 0) {
+            ctx.beginPath();
+            ctx.arc(0, 0, e.radius + 14, 0, Math.PI * 2);
+            ctx.strokeStyle = '#fde047';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+          }
           ctx.fillStyle = '#0f172a';
           ctx.beginPath();
           ctx.arc(-e.radius * 0.28, -e.radius * 0.15, Math.max(2, e.radius * 0.14), 0, Math.PI * 2);
@@ -4012,6 +4156,10 @@
         const curProg = state.draftQueue > 0 ? step : Math.min(step, Math.max(0, p.kills - p.draftBaseKills));
         $('bar-kill100').style.width = `${Math.min(100, (curProg / step) * 100)}%`;
         $('txt-kill100').textContent = `${curProg} / ${step}`;
+        $('quest-progress').innerHTML = RUN_QUESTS.map(q => {
+          const done = p.questClaimed[q.id];
+          return `<span title="${q.name}：+${q.reward} 星塵">${done ? '✅' : '📜'} ${q.name} ${done ? '已領' : Math.min(q.target, Math.floor(q.progress())) + '/' + q.target}</span>`;
+        }).join('');
 
         $('st-atk').textContent = st.atk;
         $('st-mag').textContent = st.mag;
@@ -4164,7 +4312,7 @@
 
       function closeAllModalsAndResume() {
         showModal(null);
-        if (state && state.draftQueue > 0) {
+        if (state && state.draftQueue > 0 && state.elapsed >= state.nextDraftAllowed) {
           state.draftQueue -= 1;
           openDraftModal();
         }
@@ -4174,6 +4322,17 @@
       function rollThreeCards() {
         const p = state.player;
         const eligible = CARD_POOL.filter(c => (p.cards[c.id] || 0) < c.maxLv);
+        const fallback = [
+          { id: 'star_cache', name: '星界補給', icon: '✨', category: '後期補給', rarity: 'epic', maxLv: 999,
+            desc: () => '獲得 25 星塵並恢復 20% 最大血量。',
+            apply: player => { saveData.dust += 25; restoreHp(getStats().maxHp * 0.2); persistSave(); } },
+          { id: 'star_barrier', name: '星界護壁', icon: '🛡️', category: '後期生存', rarity: 'epic', maxLv: 999,
+            desc: () => '立即獲得 100 護盾，並恢復 15% 最大血量。',
+            apply: player => { player.shield = Math.min(300, player.shield + 100); restoreHp(getStats().maxHp * 0.15); } },
+          { id: 'star_forge', name: '星界戰備', icon: '⚔️', category: '後期裝備', rarity: 'epic', maxLv: 999,
+            desc: () => '本局金幣 +100，並在身旁生成稀有寶箱。',
+            apply: player => { player.gold += 100; spawnChest(player.wx + 75, player.wy, 'rare'); } }
+        ];
         const picks = [];
         const poolCopy = [...eligible];
 
@@ -4188,16 +4347,23 @@
           }
           picks.push(poolCopy.splice(chosenIdx, 1)[0]);
         }
+        if (p.draftCount % 4 === 0 && !picks.some(c => c.rarity === 'epic' || c.rarity === 'legendary')) {
+          const high = eligible.filter(c => c.rarity === 'epic' || c.rarity === 'legendary');
+          if (high.length) picks[picks.length - 1] = high[Math.floor(Math.random() * high.length)];
+        }
+        while (picks.length < 3) picks.push(fallback[picks.length]);
         return picks;
       }
 
       function openDraftModal() {
         const p = state.player;
+        state.nextDraftAllowed = state.elapsed + 15;
         p.draftCount += 1;
         p.rerollsLeft = 1;
+        p.rerollsUsed = 0;
         draftFocusIdx = 0;
         AudioFX.draft();
-        $('draft-title').textContent = `三選一強化卡牌（第 ${p.draftCount} 次・累計 ${p.kills} 殺）`;
+        $('draft-title').textContent = `三選一強化卡牌（第 ${p.draftCount} 次・累計 ${p.kills} 殺${p.draftCount % 4 === 0 ? '・史詩以上保底' : ''}）`;
         renderDraftCards();
         showModal('draft');
       }
@@ -4220,7 +4386,13 @@
         container.innerHTML = '';
 
         const rerollBtn = $('btn-reroll-cards');
-        if (p.rerollsLeft > 0) {
+        if (currentDraftChoices.every(c => c.id.startsWith('star_'))) {
+          rerollBtn.disabled = true;
+          rerollBtn.textContent = '卡池已滿：選取星界補給';
+        } else if (p.rerollsUsed >= 2) {
+          rerollBtn.disabled = true;
+          rerollBtn.textContent = '本輪重抽已達上限';
+        } else if (p.rerollsLeft > 0) {
           rerollBtn.disabled = false;
           rerollBtn.textContent = `🎲 免費重抽 (${p.rerollsLeft}) [R]`;
         } else {
@@ -4248,7 +4420,7 @@
             <div class="draft-card-foot">
               <span>${curLv === 0 ? '✨ 全新能力' : `Lv.${curLv} → Lv.${nextLv}`}</span>
               <span class="kb-pill kb-enter-hint${idx === 0 ? '' : ' hidden'}">↵ Enter 確定</span>
-              <span>上限 Lv.${card.maxLv}</span>
+              <span>${card.id.startsWith('star_') ? '可重複' : `上限 Lv.${card.maxLv}`}</span>
             </div>
           `;
           btn.addEventListener('mouseenter', () => {
@@ -4261,11 +4433,13 @@
       }
 
       function pickDraftCard(card) {
+        if (activeModal !== 'draft' || !currentDraftChoices.includes(card)) return;
         const p = state.player;
-        p.cards[card.id] = (p.cards[card.id] || 0) + 1;
+        if (!card.id.startsWith('star_')) p.cards[card.id] = (p.cards[card.id] || 0) + 1;
         card.apply(p);
+        checkRunQuests();
         AudioFX.levelUp();
-        showToast(`🃏 已獲得卡牌：${card.icon} ${card.name} (Lv.${p.cards[card.id]})`);
+        showToast(`🃏 已獲得：${card.icon} ${card.name}${card.id.startsWith('star_') ? '' : ` (Lv.${p.cards[card.id]})`}`);
         closeAllModalsAndResume();
       }
 
@@ -4299,7 +4473,7 @@
         const gold = Math.round(25 * rar.mult);
         const st = getStats();
         p.gold += gold;
-        p.hp = Math.min(st.maxHp, p.hp + st.maxHp * 0.2);
+        restoreHp(st.maxHp * (state.elapsed >= 300 ? .08 : .2));
         p.mp = Math.min(st.maxMp, p.mp + st.maxMp * 0.2);
         if (isAuto) {
           p.autoSalvaged += 1;
@@ -4498,7 +4672,7 @@
         const cardsEl = $('sheet-tab-cards');
         const entries = Object.entries(p.cards);
         if (entries.length === 0) {
-          cardsEl.innerHTML = `<div class="info-section" style="color:var(--text-secondary); font-size:13px;">尚未抽取卡牌。清除滿 <strong>100 隻怪物</strong> 即可觸發第一次三選一卡牌！</div>`;
+          cardsEl.innerHTML = `<div class="info-section" style="color:var(--text-secondary); font-size:13px;">尚未抽取卡牌。清除滿 <strong>65 隻怪物</strong> 即可觸發第一次三選一卡牌！</div>`;
         } else {
           cardsEl.innerHTML = `
             <div class="info-section">
@@ -4548,7 +4722,7 @@
         if (bp) bp.onclick = () => {
           if (p.gold < healCost) return;
           p.gold -= healCost;
-          p.hp = Math.min(st.maxHp, p.hp + st.maxHp * 0.5);
+          restoreHp(st.maxHp * 0.5);
           p.mp = Math.min(st.maxMp, p.mp + st.maxMp * 0.6);
           AudioFX.levelUp();
           showToast('🧪 血量與魔力已大幅回復！');
@@ -4561,6 +4735,7 @@
           p.gold -= chestCost;
           state.shopUpgrades += 1;
           p.chestsOpened += 1;
+          checkRunQuests();
           if (!openChestModal('rare', false, false)) {
             renderSheetModal();
           }
@@ -4587,7 +4762,7 @@
         for (const u of META_UPGRADES) {
           const lv = saveData.meta[u.id] || 0;
           const maxed = lv >= u.maxLv;
-          const cost = u.baseCost + lv * u.stepCost;
+          const cost = Math.round(u.baseCost + lv * u.stepCost + lv * lv * 3);
           const div = document.createElement('div');
           div.className = 'shop-item';
           div.innerHTML = `
@@ -4602,22 +4777,48 @@
           `;
           const btn = div.querySelector('button');
           btn.addEventListener('click', () => {
-            if (maxed || saveData.dust < cost) return;
-            saveData.dust -= cost;
-            saveData.meta[u.id] = lv + 1;
-            persistSave();
-            AudioFX.levelUp();
-            renderAltarModal();
-            refreshStartRecords();
+            if (maxed || saveData.meta[u.id] !== lv) return;
+            spendDust(cost, () => { saveData.meta[u.id] = lv + 1; AudioFX.levelUp(); });
           });
           grid.appendChild(div);
         }
+        const extra = $('altar-extra');
+        const ready = prestigeReady();
+        const forgePrice = forgeCost(), rebirthPrice = prestigeCost(), renderedPrestige = saveData.prestige.count, renderedForge = saveData.forge;
+        extra.innerHTML = `
+          <div class="shop-item">
+            <div class="shop-head"><span>🔨 星鋼鍛造 Lv.${saveData.forge}</span><span>✨ ${forgePrice}</span></div>
+            <div class="shop-desc">每局初始武器攻擊與魔法各 +${Math.round(2 * Math.sqrt(saveData.forge))}；下一級增幅遞減，可持續投入。</div>
+            <button id="buy-forge" ${saveData.dust < forgePrice || saveData.forge >= 50 ? 'disabled' : ''}>鍛造初始武器</button>
+          </div>
+          <div class="shop-item">
+            <div class="shop-head"><span>🌟 星界轉生 ×${saveData.prestige.count}</span><span>✨ ${rebirthPrice}</span></div>
+            <div class="shop-desc">條件：最佳生存 ≥ 5:00（目前 ${formatTime(saveData.bestTime)}）且已擊敗正式首領（${saveData.achievements.boss ? '達成' : '未達成'}）。選一條專精，往後可改選；原星塵、祭壇、排行保留。多次轉生收益遞減。</div>
+            ${Object.entries(PRESTIGE_PATHS).map(([id, value]) => `<button class="choose-prestige" data-path="${id}" ${!ready || saveData.dust < rebirthPrice ? 'disabled' : ''}>${value[0]}${saveData.prestige.path === id ? '（目前）' : ''}：${value[1]}｜轉生</button>`).join('')}
+          </div>
+          <div class="shop-item">
+            <div class="shop-head"><span>🌌 轉生試煉</span><span>最高通過：階 ${saveData.bestTrial}</span></div>
+            <div class="shop-desc">轉生後自願開啟，目前階級 ${saveData.prestige.count}。3分鐘後敵人傷害 ×${trialAttack(saveData.prestige.count).toFixed(2)}；存活至少3分鐘後結算星塵 ×${trialReward(saveData.prestige.count).toFixed(2)}。生存5分鐘並擊敗正式首領即記錄通過；每次轉生提高挑戰，普通模式不受影響。</div>
+            <button id="toggle-trial" class="secondary-btn" ${saveData.prestige.count ? '' : 'disabled'} aria-pressed="${saveData.trialEnabled}">${saveData.trialEnabled ? '✓ 已啟用（下一局）' : '開啟試煉（下一局）'}</button>
+          </div>
+          <div class="shop-item"><div class="shop-head">📜 長期成就</div>
+            <div class="shop-desc">完成生存 ${saveData.achievements.survive || 0} 局｜擊殺 ${saveData.achievements.kills || 0} 局｜菁英 ${saveData.achievements.elite || 0} 局｜裝備 ${saveData.achievements.gear || 0} 局｜流派 ${saveData.achievements.build || 0} 局。每局任務可再次完成並自動領星塵。</div>
+          </div>`;
+        extra.querySelector('#buy-forge').onclick = () => {
+          if (saveData.forge === renderedForge && saveData.forge < 50) spendDust(forgePrice, () => { saveData.forge += 1; });
+        };
+        extra.querySelector('#toggle-trial').onclick = () => { if (!saveData.prestige.count) return; saveData.trialEnabled = !saveData.trialEnabled; persistSave(); renderAltarModal(); refreshStartRecords(); };
+        extra.querySelectorAll('.choose-prestige').forEach(button => button.onclick = () => {
+          if (!prestigeReady() || saveData.prestige.count !== renderedPrestige || !PRESTIGE_PATHS[button.dataset.path]) return;
+          spendDust(rebirthPrice, () => { saveData.prestige.count += 1; saveData.prestige.path = button.dataset.path; });
+        });
       }
 
       function refreshStartRecords() {
         $('rec-kills').textContent = saveData.bestKills;
         $('rec-time').textContent = formatTime(saveData.bestTime);
         $('rec-dust').textContent = saveData.dust;
+        $('rec-trial').textContent = trialRank() ? '🌌 下局試煉階 ' + trialRank() : '';
       }
 
       // ---- Leaderboard System ----
@@ -4648,7 +4849,7 @@
         const entry = {
           id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           name: normalizePlayerName(saveData.lastPlayerName),
-          mode: state.difficulty || 'normal',
+          mode: state.difficulty || 'normal', trialRank: state.trialRank || 0,
           level: p.level,
           kills: p.kills,
           time: Math.floor(state.elapsed),
@@ -4729,7 +4930,7 @@
                         <span class="lb-name-main" title="${safeName}">${safeName}</span>
                         <span class="lb-sub-meta">${formatTime(row.time || 0)}</span>
                       </td>
-                      <td><span class="diff-badge ${d.id}">${d.label}</span></td>
+                      <td><span class="diff-badge ${d.id}">${d.label}</span>${row.trialRank ? " · 試煉階 "+Math.max(0,Number(row.trialRank)||0) : ""}</td>
                       <td><strong>Lv.${row.level}</strong></td>
                       <td><strong>${row.kills}</strong></td>
                       <td class="col-time">${formatTime(row.time || 0)}</td>
@@ -4757,9 +4958,10 @@
         const diff = DIFFICULTIES[state.difficulty] || DIFFICULTIES.normal;
         const endDust = Math.max(
           endedVoluntarily ? 0 : 12,
-          Math.round((p.kills * 0.45 + state.elapsed * 0.25 + p.chestsOpened * 6) * diff.dustMult)
+          Math.round((p.kills * 0.45 + state.elapsed * 0.25 + p.chestsOpened * 6) * diff.dustMult * trialReward(state.elapsed >= 180 ? (state.trialRank || 0) : 0))
         );
         saveData.dust += endDust;
+        if (state.trialRank > 0 && state.elapsed >= 300 && p.bossKills >= 1) saveData.bestTrial = Math.max(saveData.bestTrial, state.trialRank);
         saveData.totalRuns += 1;
         const isNewBestKills = p.kills > saveData.bestKills;
         if (isNewBestKills) saveData.bestKills = p.kills;
@@ -4770,7 +4972,7 @@
 
         $('go-title').textContent = endedVoluntarily ? '戰鬥結算！戰績已記入排行榜' : '英勇倒下！本局戰果與排行結算';
         $('go-summary').innerHTML = `
-          <div class="stat-line"><span>⚔️ 挑戰難度模式</span><strong><span class="diff-badge ${diff.id}">${diff.icon} ${diff.label}</span></strong></div>
+          <div class="stat-line"><span>⚔️ 挑戰難度模式</span><strong><span class="diff-badge ${diff.id}">${diff.icon} ${diff.label}</span>${state.trialRank ? " · 試煉階 "+state.trialRank : ""}</strong></div>
           <div class="stat-line"><span>📈 最終等級 / 存活時間</span><strong>Lv.${p.level} / ${formatTime(state.elapsed)}</strong></div>
           <div class="stat-line"><span>💀 總擊殺怪物</span><strong>${p.kills} 隻 ${isNewBestKills ? '🏆 新紀錄!' : ''}</strong></div>
           <div class="stat-line"><span>🏆 排行榜名次</span><strong style="color:#34d399;">${diff.label}第 ${modeRank} 名（總榜第 ${allRank} 名）</strong></div>
@@ -4833,12 +5035,15 @@
       });
 
       $('btn-reroll-cards').addEventListener('click', () => {
+        if (activeModal !== 'draft' || $('btn-reroll-cards').disabled) return;
         const p = state.player;
         if (p.rerollsLeft > 0) {
           p.rerollsLeft -= 1;
+          p.rerollsUsed += 1;
           renderDraftCards();
         } else if (p.gold >= 35) {
           p.gold -= 35;
+          p.rerollsUsed += 1;
           renderDraftCards();
         }
       });
